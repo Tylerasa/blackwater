@@ -171,7 +171,10 @@ private struct InboxEditor: View {
     let onCancel: () -> Void
 
     @State private var sender: String
-    @State private var body: String
+    // Named `messageBody` (not `body`) because `body: some View` below is
+    // SwiftUI's required property — a stored `body` shadows it and the
+    // compiler reports "Invalid redeclaration of 'body'".
+    @State private var messageBody: String
 
     init(
         initialBody: String,
@@ -184,7 +187,7 @@ private struct InboxEditor: View {
         self.onSave = onSave
         self.onCancel = onCancel
         _sender = State(initialValue: initialSender)
-        _body = State(initialValue: initialBody)
+        _messageBody = State(initialValue: initialBody)
     }
 
     var body: some View {
@@ -200,7 +203,7 @@ private struct InboxEditor: View {
                         .autocorrectionDisabled(true)
                 }
                 Section("Message") {
-                    TextEditor(text: $body)
+                    TextEditor(text: $messageBody)
                         .frame(minHeight: 140)
                         .autocorrectionDisabled(true)
                 }
@@ -215,10 +218,10 @@ private struct InboxEditor: View {
                     Button("Send") {
                         onSave(
                             sender.trimmingCharacters(in: .whitespacesAndNewlines),
-                            body
+                            messageBody
                         )
                     }
-                    .disabled(body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                    .disabled(messageBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
                               sender.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
