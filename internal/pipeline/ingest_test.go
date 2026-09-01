@@ -1,0 +1,108 @@
+package pipeline
+
+import (
+	"context"
+	"testing"
+
+	"github.com/Tylerasa/blackwater/internal/spec"
+	"github.com/Tylerasa/blackwater/internal/store"
+)
+
+// The pipeline is small enough that these tests double as documentation
+// of every branch. If you change Outcome semantics, update these first.
+
+func newSetup(t *testing.T) (*spec.Store, *store.Store) {
+	t.Helper()
+	specStore := spec.NewStore()
+	db, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	return specStore, db
+}
+
+// A tiny spec that matches "hello <name>." bodies.
+func helloSpec() spec.Spec {
+	return spec.Spec{
+		Fingerprint: "will-be-overwritten",
+		Sender:      "Test",
+		Direction:   spec.DirectionBalance,
+		Pattern:     `^hello (?P<name>\w+)\.$`,
+		Fields:      map[string]spec.Field{"name": {Kind: spec.KindOther}},
+		Version:     1,
+	}
+}
+
+func TestIngestOneUnmatched(t *testing.T) {
+	specStore, db := newSetup(t)
+	res := IngestOne(context.Background(), specStore, db, "Test", "hello world.", "")
+	if res.Outcome != OutcomeUnmatched {
+		t.Fatalf("outcome: got %v, want unmatched", res.Outcome)
+	}
+	if res.Fingerprint == "" {
+		t.Error("fingerprint should still be populated for unmatched messages")
+	}
+}
+
+func TestIngestOneInsertedThenDuplicate(t *testing.T) {
+	specStore, db := newSetup(t)
+	sample := "hello world."
+
+	// Set up a spec whose fingerprint matches this message.
+	sp := helloSpec()
+	// Compute what the fingerprint of "Test" + sample will be by running
+	// once; then attach the spec under that fingerprint.
+	first := IngestOne(context.Background(), specStore, db, "Test", sample, "")
+	if first.Outcome != OutcomeUnmatched {
+		t.Fatalf("expected first pass to be unmatched, got %v", first.Outcome)
+	}
+	sp.Fingerprint = first.Fingerprint
+	specStore.Put(sp)
+
+	// Second pass — now spec is cached, insert should happen.
+	second := IngestOne(context.Background(), specStore, db, "Test", sample, "")
+	if second.Outcome != OutcomeInserted {
+		t.Fatalf("outcome: got %v, want inserted", second.Outcome)
+	}
+	if second.RowID == 0 {
+		t.Error("expected non-zero row id on insert")
+	}
+	if second.Direction != spec.DirectionBalance {
+		t.Errorf("direction: got %q, want balance", second.Direction)
+	}
+	if second.Fields["name"] != "world" {
+		t.Errorf("fields not populated: %+v", second.Fields)
+	}
+
+	// Third pass — hash collides, insert-or-ignore drops it.
+	third := IngestOne(context.Background(), specStore, db, "Test", sample, "")
+	if third.Outcome != OutcomeDuplicate {
+		t.Fatalf("outcome: got %v, want duplicate", third.Outcome)
+	}
+}
+
+func TestIngestOneExecuteFailed(t *testing.T) {
+	specStore, db := newSetup(t)
+	// A spec keyed under the fingerprint of "won't match", whose pattern
+	// won't match anything sensible.
+	bad := spec.Spec{
+		Sender:    "Test",
+		Direction: spec.DirectionDebit,
+		Pattern:   `^this will never match$`,
+		Fields:    map[string]spec.Field{},
+		Version:   1,
+	}
+	// Learn the fingerprint the runtime will compute for our test body.
+	first := IngestOne(context.Background(), specStore, db, "Test", "different body", "")
+	bad.Fingerprint = first.Fingerprint
+	specStore.Put(bad)
+
+	res := IngestOne(context.Background(), specStore, db, "Test", "different body", "")
+	if res.Outcome != OutcomeExecuteFailed {
+		t.Fatalf("outcome: got %v, want execute_failed", res.Outcome)
+	}
+	if res.Err == nil {
+		t.Error("expected Err to be set")
+	}
+}

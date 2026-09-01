@@ -7,8 +7,7 @@ import (
 	"sort"
 
 	"github.com/Tylerasa/blackwater/internal/corpus"
-	"github.com/Tylerasa/blackwater/internal/fingerprint"
-	"github.com/Tylerasa/blackwater/internal/normalize"
+	"github.com/Tylerasa/blackwater/internal/pipeline"
 	"github.com/Tylerasa/blackwater/internal/spec"
 	"github.com/Tylerasa/blackwater/internal/store"
 	"github.com/spf13/cobra"
@@ -75,7 +74,7 @@ func runIngest(ctx context.Context, w io.Writer, o ingestOpts) error {
 
 	var (
 		total, matched, inserted, skipped int
-		normErrors                        []string
+		pipelineErrors                    []string
 		unmatched                         = map[string]int{}
 	)
 	for {
@@ -84,30 +83,18 @@ func runIngest(ctx context.Context, w io.Writer, o ingestOpts) error {
 			break
 		}
 		total++
-		h, _ := fingerprint.Fingerprint(r.Sender, r.Body)
-		sp, has := specStore.Get(h)
-		if !has {
-			unmatched[h]++
-			continue
-		}
-		fields, err := spec.Execute(sp, r.Body)
-		if err != nil {
-			normErrors = append(normErrors, fmt.Sprintf("exec fp=%s: %v", h[:10], err))
-			continue
-		}
-		matched++
-		tx, err := normalize.Normalize(sp, fields, r.Date)
-		if err != nil {
-			normErrors = append(normErrors, fmt.Sprintf("norm fp=%s: %v", h[:10], err))
-			continue
-		}
-		res, err := db.Insert(ctx, store.MessageHash(r.Sender, r.Body), tx)
-		if err != nil {
-			return fmt.Errorf("insert (fp=%s): %w", h[:10], err)
-		}
-		if res.Inserted {
+		res := pipeline.IngestOne(ctx, specStore, db, r.Sender, r.Body, r.Date)
+		switch res.Outcome {
+		case pipeline.OutcomeUnmatched:
+			unmatched[res.Fingerprint]++
+		case pipeline.OutcomeExecuteFailed, pipeline.OutcomeNormalizeFailed:
+			pipelineErrors = append(pipelineErrors,
+				fmt.Sprintf("%s fp=%s: %v", res.Outcome, res.Fingerprint[:10], res.Err))
+		case pipeline.OutcomeInserted:
+			matched++
 			inserted++
-		} else {
+		case pipeline.OutcomeDuplicate:
+			matched++
 			skipped++
 		}
 	}
@@ -122,9 +109,9 @@ func runIngest(ctx context.Context, w io.Writer, o ingestOpts) error {
 	fmt.Fprintf(w, "already stored : %d\n", skipped)
 	fmt.Fprintf(w, "unmatched      : %d messages across %d fingerprints\n",
 		sumUnmatched(unmatched), len(unmatched))
-	if len(normErrors) > 0 {
-		fmt.Fprintf(w, "normalize errs : %d\n", len(normErrors))
-		for _, e := range normErrors {
+	if len(pipelineErrors) > 0 {
+		fmt.Fprintf(w, "pipeline errs  : %d\n", len(pipelineErrors))
+		for _, e := range pipelineErrors {
 			fmt.Fprintln(w, "  ", e)
 		}
 	}

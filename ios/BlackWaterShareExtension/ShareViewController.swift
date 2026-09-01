@@ -1,14 +1,18 @@
 //  ShareViewController.swift
 //
 //  Appears in the iOS share sheet when you long-press an SMS in Messages
-//  and tap Share. Presents a sender picker + body editor, then writes a
-//  JSON file into the shared iCloud Drive inbox. Nothing here talks to
-//  the network.
+//  and tap Share. Presents a sender picker + body editor, then POSTs the
+//  message to the Mac's `ledger serve` endpoint over the local network.
+//  Nothing here talks to the wider internet.
 //
 //  IMPORTANT: this file depends on InboxStore.swift being added to BOTH
 //  the container app target AND this extension target. In Xcode's File
 //  Inspector for InboxStore.swift, check both targets under "Target
-//  Membership". Otherwise the extension won't be able to write the file.
+//  Membership". Otherwise the extension won't be able to send.
+//
+//  You must also add both targets to the same App Group in Signing &
+//  Capabilities so the extension can read the server URL that the
+//  container app saved.
 
 import UIKit
 import SwiftUI
@@ -29,7 +33,14 @@ private let knownSenders: [String] = [
     "AT",
 ]
 
+/// Sender-memory key. Lives in the App Group so a re-share picks up your
+/// last choice regardless of whether you last touched the container app
+/// or the extension.
 private let lastSenderKey = "blackwater.lastSender"
+
+private var sharedDefaults: UserDefaults {
+    UserDefaults(suiteName: InboxStore.appGroupID) ?? .standard
+}
 
 class ShareViewController: UIViewController {
 
@@ -45,8 +56,8 @@ class ShareViewController: UIViewController {
 
     // MARK: - Text extraction
 
-    /// Pulls plain text out of the share item, whatever wrapper it came in.
-    /// Messages hands us `public.text` when you share a single SMS.
+    /// Pulls plain text out of the share item, whatever wrapper it came
+    /// in. Messages hands us `public.text` when you share a single SMS.
     private func extractSharedText(completion: @escaping (String?) -> Void) {
         guard
             let item = extensionContext?.inputItems.first as? NSExtensionItem,
@@ -75,9 +86,10 @@ class ShareViewController: UIViewController {
     // MARK: - Editor
 
     private func presentEditor(prefilledBody: String) {
+        let lastSender = sharedDefaults.string(forKey: lastSenderKey) ?? knownSenders[0]
         let editor = InboxEditor(
             initialBody: prefilledBody,
-            initialSender: UserDefaults.standard.string(forKey: lastSenderKey) ?? knownSenders[0],
+            initialSender: lastSender,
             onSave: { [weak self] sender, body in
                 self?.persist(sender: sender, body: body)
             },
@@ -94,21 +106,55 @@ class ShareViewController: UIViewController {
     }
 
     private func persist(sender: String, body: String) {
-        do {
-            _ = try InboxStore.save(sender: sender, body: body)
-            UserDefaults.standard.set(sender, forKey: lastSenderKey)
-            finish()
-        } catch {
-            let alert = UIAlertController(
-                title: "Could not save",
-                message: error.localizedDescription,
-                preferredStyle: .alert
-            )
-            alert.addAction(UIAlertAction(title: "OK", style: .default) { [weak self] _ in
-                self?.finish()
-            })
-            present(alert, animated: true)
+        Task { [weak self] in
+            do {
+                let resp = try await InboxStore.send(sender: sender, body: body)
+                await MainActor.run {
+                    sharedDefaults.set(sender, forKey: lastSenderKey)
+                    self?.showResultAndFinish(resp)
+                }
+            } catch {
+                await MainActor.run {
+                    self?.showError(error)
+                }
+            }
         }
+    }
+
+    private func showResultAndFinish(_ resp: IngestResponse) {
+        let title: String
+        let msg: String
+        switch resp.outcome {
+        case "inserted":
+            title = "Saved"
+            msg = "Recorded as \(resp.direction ?? "transaction")."
+        case "duplicate":
+            title = "Already saved"
+            msg = "This exact message was already in the ledger."
+        case "unmatched":
+            title = "Saved without spec"
+            msg = "The message went through but no cached template matched. Run `ledger generate` on the Mac to teach it this shape."
+        default:
+            title = "Saved"
+            msg = resp.error ?? resp.outcome
+        }
+        let alert = UIAlertController(title: title, message: msg, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default) { [weak self] _ in
+            self?.finish()
+        })
+        present(alert, animated: true)
+    }
+
+    private func showError(_ error: Error) {
+        let alert = UIAlertController(
+            title: "Could not send",
+            message: error.localizedDescription,
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: "OK", style: .default) { [weak self] _ in
+            self?.finish()
+        })
+        present(alert, animated: true)
     }
 
     private func finish() {
@@ -159,16 +205,21 @@ private struct InboxEditor: View {
                         .autocorrectionDisabled(true)
                 }
             }
-            .navigationTitle("Save to BlackWater")
+            .navigationTitle("Send to BlackWater")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", action: onCancel)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { onSave(sender.trimmingCharacters(in: .whitespacesAndNewlines), body) }
-                        .disabled(body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
-                                  sender.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button("Send") {
+                        onSave(
+                            sender.trimmingCharacters(in: .whitespacesAndNewlines),
+                            body
+                        )
+                    }
+                    .disabled(body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                              sender.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
         }

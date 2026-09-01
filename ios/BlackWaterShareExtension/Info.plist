@@ -2,12 +2,19 @@
 <!--
   Info.plist for the Share Extension target.
 
-  The activation rule below tells iOS to offer BlackWater in the share
-  sheet whenever the shared payload contains at least one text item. The
-  Messages app hands us `public.text` when you share a single SMS.
+  Key things happening here:
 
-  If you also want to accept URLs (e.g. share a link that came in as an
-  SMS), add NSExtensionActivationSupportsWebURLWithMaxCount = 1.
+  1. NSExtension declares this as a Share Services extension activated
+     when the shared payload has at least one text item (which Messages
+     provides when you share a single SMS).
+
+  2. NSAppTransportSecurity → NSAllowsLocalNetworking = YES so the
+     extension can POST to http://<hostname>.local:9090 without TLS.
+     For a home LAN POC this is intentional.
+
+  3. NSLocalNetworkUsageDescription is REQUIRED on iOS 14+ for any
+     app that connects to a host on the local network — otherwise
+     the OS silently blocks the connection.
 -->
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -46,5 +53,14 @@
             </dict>
         </dict>
     </dict>
+
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsLocalNetworking</key>
+        <true/>
+    </dict>
+
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>BlackWater sends each shared SMS to your Mac (ledger serve) on the local network so it can be recorded in your personal ledger. Nothing leaves your LAN.</string>
 </dict>
 </plist>

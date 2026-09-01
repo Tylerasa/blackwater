@@ -20,12 +20,13 @@ skeletons (no PII) and only for fingerprints not yet in the cache.
 ## Packages
 
 ```
-cmd/ledger/            cobra CLI (analyse, parse, generate, export, ingest, sum)
+cmd/ledger/            cobra CLI (analyse, parse, generate, export, ingest, sum, serve)
 internal/fingerprint/  masking + hashing (heart of the design)
 internal/corpus/       streaming XML + text + JSON-dir dump readers
 internal/spec/         Spec type, Execute, Validate, JSON store, LLM Generate
 internal/normalize/    raw captures → canonical Transaction shape
 internal/store/        SQLite persistence with idempotent inserts
+internal/pipeline/     shared ingest chain used by `ingest` + `serve`
 internal/group/        stub, milestone 4 (dedupe across paired SMS)
 ios/                   iOS Share Extension + container app (see ios/README.md)
 templates/             templates.json (community-contributed cache)
@@ -53,6 +54,10 @@ ledger ingest --input dump.xml --db ledger.db
 # per-direction totals, optionally bounded by date
 ledger sum --db ledger.db
 ledger sum --db ledger.db --since 2025-02-01 --until 2025-02-28
+
+# start the LAN HTTP endpoint the iOS Share Extension POSTs into
+ledger serve --db ledger.db --addr :9090
+# reachable from iOS as http://<hostname>.local:9090 (mDNS)
 
 # override the sender allowlist
 ledger analyse --input dump.xml --allowlist MobileMoney,Ecobank
@@ -181,14 +186,18 @@ file with age or sops before syncing it anywhere.
 ## iOS client (POC)
 
 The iOS side is a manual-share client: long-press an SMS in Messages →
-Share → BlackWater → confirm sender → Save. The message becomes a JSON
-file in an iCloud Drive folder that syncs to the Mac. `ledger ingest`
-then treats the folder as its input.
+Share → BlackWater → confirm sender → Send. The Share Extension POSTs
+the message to your Mac's `ledger serve` endpoint over the LAN — the
+Mac fingerprints, matches, normalises, and INSERTs it in real time.
 
 Apple does not allow third-party apps to read SMS in the background at
 all, on any framework. Share extensions are the ceiling on iOS. For a
 personal-use POC this is fine — for a general-audience product, ship
 Android instead.
+
+Works on the free Apple Developer tier (no iCloud capability required).
+Only prerequisite is that the phone and Mac share a Wi-Fi network while
+you're saving messages.
 
 See `ios/README.md` for the Xcode setup, sideload flow, and troubleshooting.
 
@@ -200,8 +209,8 @@ See `ios/README.md` for the Xcode setup, sideload flow, and troubleshooting.
 - **Milestone 3 (done)** — SQLite persistence, `ledger ingest`, `ledger sum`.
 - **Milestone 4 (partial done)** — `internal/normalize` + `ledger export`;
   still pending: `internal/group` to dedupe paired debit/credit SMS.
-- **iOS POC (done)** — Share Extension + iCloud Drive inbox; corpus
-  reader accepts a directory of JSON files.
+- **iOS POC (done)** — Share Extension POSTs to `ledger serve` over the
+  LAN; free-tier Apple Developer account works, no iCloud required.
 - **Milestone 5** — Android client (native Kotlin + gomobile bind).
 - **Ongoing** — community-contributed specs via PRs to
   `templates/templates.json` (diff-friendly, stable ordering, no PII).
