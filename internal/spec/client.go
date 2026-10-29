@@ -66,10 +66,10 @@ type cacheControlBody struct {
 }
 
 type messagesRequest struct {
-	Model     string          `json:"model"`
-	MaxTokens int             `json:"max_tokens"`
-	System    []systemBlock   `json:"system,omitempty"`
-	Messages  []messageInput  `json:"messages"`
+	Model     string         `json:"model"`
+	MaxTokens int            `json:"max_tokens"`
+	System    []systemBlock  `json:"system,omitempty"`
+	Messages  []messageInput `json:"messages"`
 }
 
 type messageInput struct {

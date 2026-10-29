@@ -32,7 +32,10 @@ var schemaSQL string
 // version 1 == "the schema currently in schema.sql". Additive changes go
 // in numbered migrations added below; destructive changes need a real
 // migration story we don't yet have.
-const currentSchemaVersion = 1
+//
+// Version 2 added the pending table. It is a new CREATE TABLE IF NOT
+// EXISTS, so applying schema.sql on open is the whole migration.
+const currentSchemaVersion = 2
 
 // Store owns the *sql.DB and the transactional helpers around it.
 type Store struct {
@@ -144,9 +147,9 @@ INSERT OR IGNORE INTO transactions (
 
 // DirectionTotal is one row of the sum-by-direction aggregate.
 type DirectionTotal struct {
-	Direction     string
-	Count         int
-	TotalPesewas  int64
+	Direction    string
+	Count        int
+	TotalPesewas int64
 }
 
 // SumByDirection returns totals grouped by direction, optionally bounded
@@ -185,6 +188,79 @@ func (s *Store) SumByDirection(ctx context.Context, since, until time.Time) ([]D
 func (s *Store) Count(ctx context.Context) (int, error) {
 	var n int
 	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions`).Scan(&n)
+	return n, err
+}
+
+// PendingMessage is a message waiting in the pending table for a spec
+// that can turn it into a transaction.
+type PendingMessage struct {
+	MessageHash string
+	Fingerprint string
+	Sender      string
+	Body        string
+	CapturedAt  string
+	Reason      string
+	Error       string
+}
+
+// Queue adds a message to the pending table. Queuing a message that is
+// already there refreshes its fingerprint, reason and error but keeps the
+// original queued_at.
+func (s *Store) Queue(ctx context.Context, p PendingMessage) error {
+	if p.MessageHash == "" {
+		return errors.New("store: messageHash required")
+	}
+	_, err := s.db.ExecContext(ctx, `
+INSERT INTO pending (message_hash, fingerprint, sender, body, captured_at, reason, error)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(message_hash) DO UPDATE SET
+    fingerprint = excluded.fingerprint,
+    reason      = excluded.reason,
+    error       = excluded.error`,
+		p.MessageHash, p.Fingerprint, p.Sender, p.Body,
+		nullIfEmpty(p.CapturedAt), p.Reason, nullIfEmpty(p.Error),
+	)
+	if err != nil {
+		return fmt.Errorf("store: queue: %w", err)
+	}
+	return nil
+}
+
+// Dequeue removes a message from the pending table. Removing one that
+// isn't there is not an error.
+func (s *Store) Dequeue(ctx context.Context, messageHash string) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM pending WHERE message_hash = ?`, messageHash); err != nil {
+		return fmt.Errorf("store: dequeue: %w", err)
+	}
+	return nil
+}
+
+// Pending returns every queued message, oldest first.
+func (s *Store) Pending(ctx context.Context) ([]PendingMessage, error) {
+	rows, err := s.db.QueryContext(ctx, `
+SELECT message_hash, fingerprint, sender, body,
+       COALESCE(captured_at, ''), reason, COALESCE(error, '')
+FROM pending ORDER BY queued_at, rowid`)
+	if err != nil {
+		return nil, fmt.Errorf("store: pending: %w", err)
+	}
+	defer rows.Close()
+	var out []PendingMessage
+	for rows.Next() {
+		var p PendingMessage
+		if err := rows.Scan(&p.MessageHash, &p.Fingerprint, &p.Sender, &p.Body,
+			&p.CapturedAt, &p.Reason, &p.Error); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+// PendingCount returns how many messages are waiting in the pending table.
+func (s *Store) PendingCount(ctx context.Context) (int, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pending`).Scan(&n)
 	return n, err
 }
 

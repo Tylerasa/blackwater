@@ -11,6 +11,7 @@ package normalize
 import (
 	"errors"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -63,11 +64,25 @@ func Normalize(s spec.Spec, fields map[string]string, smsDate string) (Transacti
 		t.Timestamp = ts
 	}
 
-	for name, field := range s.Fields {
+	filled := map[spec.Kind]bool{}
+	for _, name := range fieldOrder(s) {
+		field := s.Fields[name]
 		raw := strings.TrimSpace(fields[name])
 		if raw == "" {
 			continue
 		}
+		// Templates often name a "tax" field with kind:other/fee. Catch
+		// it by group name so it lands in the right column.
+		if t.Tax == 0 && strings.Contains(strings.ToLower(name), "tax") {
+			if v, err := parsePesewas(raw); err == nil {
+				t.Tax = v
+			}
+		}
+		if filled[field.Kind] {
+			// An earlier field of the same kind already filled this slot.
+			continue
+		}
+		filled[field.Kind] = true
 		switch field.Kind {
 		case spec.KindAmount:
 			v, err := parsePesewas(raw)
@@ -95,22 +110,38 @@ func Normalize(s spec.Spec, fields map[string]string, smsDate string) (Transacti
 		case spec.KindCounterparty:
 			t.Counterparty = collapseSpaces(raw)
 		case spec.KindReference:
-			if t.Reference == "" {
-				t.Reference = raw
-			}
+			t.Reference = raw
 		case spec.KindCurrency:
 			t.Currency = strings.ToUpper(raw)
-		}
-		// Templates often name a "tax" field with kind:other/fee. Catch
-		// it by group name so it lands in the right column.
-		if t.Tax == 0 && strings.Contains(strings.ToLower(name), "tax") {
-			if v, err := parsePesewas(raw); err == nil {
-				t.Tax = v
-			}
 		}
 	}
 
 	return t, nil
+}
+
+// fieldOrder returns the spec's field names in the order Normalize reads
+// them. When a template has two fields of one kind (balance and
+// available_balance, reference and transaction_id), the first in this
+// order fills the Transaction slot: a field named after its kind wins,
+// then required fields beat optional ones, then alphabetical order.
+// Ranging over the Fields map directly picked a random winner each run.
+func fieldOrder(s spec.Spec) []string {
+	names := make([]string, 0, len(s.Fields))
+	for name := range s.Fields {
+		names = append(names, name)
+	}
+	sort.Slice(names, func(i, j int) bool {
+		a, b := names[i], names[j]
+		fa, fb := s.Fields[a], s.Fields[b]
+		if na, nb := a == string(fa.Kind), b == string(fb.Kind); na != nb {
+			return na
+		}
+		if fa.Optional != fb.Optional {
+			return !fa.Optional
+		}
+		return a < b
+	})
+	return names
 }
 
 // parsePesewas takes a MoMo-style money string ("12.34", "1,234.56", "0",
@@ -202,8 +233,8 @@ func collapseSpaces(s string) string {
 // (3) parsed smsDate from the corpus record.
 func pickTimestamp(s spec.Spec, fields map[string]string, smsDate string) (time.Time, bool) {
 	var dateStr, timeStr string
-	for name, f := range s.Fields {
-		switch f.Kind {
+	for _, name := range fieldOrder(s) {
+		switch s.Fields[name].Kind {
 		case spec.KindDate:
 			if v := strings.TrimSpace(fields[name]); v != "" && dateStr == "" {
 				dateStr = v
@@ -224,15 +255,43 @@ func pickTimestamp(s spec.Spec, fields map[string]string, smsDate string) (time.
 			return t, true
 		}
 	}
-	if smsDate != "" {
-		if idx := strings.Index(smsDate, " (Read"); idx > 0 {
-			smsDate = smsDate[:idx]
+	return parseRecordDate(smsDate)
+}
+
+// parseRecordDate reads the date that arrived alongside the message. Each
+// source writes its own shape:
+//   - SMS Backup & Restore XML: epoch milliseconds ("1739094468000")
+//   - iOS Share Extension / JSON dir: RFC 3339 ("2026-08-03T14:30:00Z")
+//   - plain-text export: "Feb 09, 2025  9:57:48 AM", sometimes followed
+//     by "(Read by you ...)"
+func parseRecordDate(s string) (time.Time, bool) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return time.Time{}, false
+	}
+	if isDigits(s) {
+		ms, err := strconv.ParseInt(s, 10, 64)
+		if err != nil {
+			return time.Time{}, false
 		}
-		if t, ok := tryFormats(strings.TrimSpace(smsDate), corpusDateFormats); ok {
-			return t, true
+		return time.UnixMilli(ms).UTC(), true
+	}
+	if t, err := time.Parse(time.RFC3339, s); err == nil {
+		return t.UTC(), true
+	}
+	if idx := strings.Index(s, " (Read"); idx > 0 {
+		s = strings.TrimSpace(s[:idx])
+	}
+	return tryFormats(s, corpusDateFormats)
+}
+
+func isDigits(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
 		}
 	}
-	return time.Time{}, false
+	return s != ""
 }
 
 func tryFormats(s string, layouts []string) (time.Time, bool) {

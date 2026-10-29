@@ -131,11 +131,14 @@ class ShareViewController: UIViewController {
         case "duplicate":
             title = "Already saved"
             msg = "This exact message was already in the ledger."
-        case "unmatched":
-            title = "Saved without spec"
-            msg = "The message went through but no cached template matched. Run `ledger generate` on the Mac to teach it this shape."
+        case "ignored":
+            title = "Not a transaction"
+            msg = "This looks like a promo, code or notice, so nothing was recorded."
+        case "unmatched", "execute_failed", "normalize_failed":
+            title = "Queued on your Mac"
+            msg = "No template can read this message yet. It's kept in the pending queue — run `ledger generate --db` then `ledger ingest --pending` on the Mac to add it."
         default:
-            title = "Saved"
+            title = "Unexpected response"
             msg = resp.error ?? resp.outcome
         }
         let alert = UIAlertController(title: title, message: msg, preferredStyle: .alert)

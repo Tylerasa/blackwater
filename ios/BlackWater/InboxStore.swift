@@ -68,9 +68,10 @@ enum InboxStore {
         guard let http = resp as? HTTPURLResponse else {
             throw InboxError.transport("no HTTP response")
         }
-        // 200 = inserted/duplicate/unmatched (all "handled"); 422 =
-        // parse or normalize error, which the server still surfaces
-        // structurally. Anything else is transport / config problem.
+        // 200 = inserted/duplicate/ignored/unmatched (all "handled";
+        // unmatched is queued on the Mac); 422 = parse or normalize
+        // error, also queued and still surfaced structurally. Anything
+        // else (500 = DB failure) is a transport / server problem.
         if http.statusCode >= 400 && http.statusCode != 422 {
             let msg = String(data: data, encoding: .utf8) ?? "(no body)"
             throw InboxError.server(status: http.statusCode, body: msg)

@@ -51,6 +51,11 @@ ledger export --input dump.xml --output ledger.csv
 # persist to a local SQLite ledger DB (idempotent — safe to re-run)
 ledger ingest --input dump.xml --db ledger.db
 
+# messages no spec could parse wait in the DB's pending queue;
+# write specs for them, then retry the queue
+ledger generate --db ledger.db
+ledger ingest --pending --db ledger.db
+
 # per-direction totals, optionally bounded by date
 ledger sum --db ledger.db
 ledger sum --db ledger.db --since 2025-02-01 --until 2025-02-28
@@ -176,7 +181,18 @@ dump is a no-op, not a source of duplicates.
 Schema: one `transactions` table with `message_hash` UNIQUE, indexes on
 `timestamp`, `direction`, `counterparty`, and `fingerprint`. Money is
 stored as INTEGER pesewas for exact aggregation; timestamps are ISO-8601
-UTC strings so ORDER BY works.
+UTC strings so ORDER BY works. When the message text has no date, the
+timestamp comes from the source: the XML dump's `date`, the text export's
+date line, or the moment you shared it from the phone.
+
+A second table, `pending`, holds messages that couldn't become a
+transaction yet — no cached spec, or the spec failed on that body —
+including their raw text, so nothing shared from the phone is lost.
+`ledger generate --db` writes specs for them and `ledger ingest --pending`
+moves them into `transactions`.
+
+Specs with direction `info` (promos, login codes, service notices) are
+recognised but never stored: they are not transactions.
 
 No app-level encryption in this milestone — rely on OS-level full-disk
 encryption (Android, macOS FileVault, BitLocker) which is on by default

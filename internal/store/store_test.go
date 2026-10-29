@@ -183,3 +183,48 @@ func TestInsertZeroTimestampStoresNull(t *testing.T) {
 		t.Errorf("zero timestamp should store NULL, got %q", *ts)
 	}
 }
+
+func TestPendingQueueDequeue(t *testing.T) {
+	s := newStore(t)
+	ctx := context.Background()
+	p := PendingMessage{
+		MessageHash: MessageHash("MobileMoney", "unknown shape"),
+		Fingerprint: "fp1",
+		Sender:      "MobileMoney",
+		Body:        "unknown shape",
+		CapturedAt:  "2025-02-09T09:57:48Z",
+		Reason:      "unmatched",
+	}
+	if err := s.Queue(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	// Queuing again (e.g. a retry that still fails) refreshes the row
+	// instead of erroring or duplicating it.
+	p.Reason = "execute_failed"
+	p.Error = "spec: pattern did not match body"
+	if err := s.Queue(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := s.Pending(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("pending: got %d rows, want 1", len(got))
+	}
+	if got[0] != p {
+		t.Errorf("pending row: got %+v, want %+v", got[0], p)
+	}
+
+	if err := s.Dequeue(ctx, p.MessageHash); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := s.PendingCount(ctx); n != 0 {
+		t.Errorf("after dequeue: %d pending, want 0", n)
+	}
+	// Dequeuing something that isn't there is fine.
+	if err := s.Dequeue(ctx, p.MessageHash); err != nil {
+		t.Errorf("second dequeue: %v", err)
+	}
+}

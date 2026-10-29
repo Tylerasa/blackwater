@@ -73,7 +73,7 @@
         "note": "Customer name or greeting placeholder"
       }
     },
-    "direction": "balance",
+    "direction": "info",
     "version": 1
   },
   "4751e98cadd14830757c6ebe8505cd0e372eab2186b84913918d4e517b2d0498": {
@@ -109,7 +109,7 @@
         "kind": "counterparty"
       }
     },
-    "direction": "other",
+    "direction": "info",
     "version": 1
   },
   "51ed80808bbe4acb85de618fd40294ed52d79ee8d9f1913a400639280b3130a9": {
@@ -181,7 +181,7 @@
         "note": "greeting/addressee"
       }
     },
-    "direction": "balance",
+    "direction": "info",
     "version": 1
   },
   "6f9ba57d747360799897b0d7aab525425eee76b857d6cb25d6a756ff1d8059e5": {
@@ -443,7 +443,7 @@
         "note": "USSD code"
       }
     },
-    "direction": "other",
+    "direction": "info",
     "version": 1
   },
   "becb84f2fd88e4bb7771383827f03916f53b41eacbb2693af6f097639a4be038": {
@@ -479,7 +479,7 @@
     "sender": "MobileMoney",
     "pattern": "^Y'ello\\s+(.+?),\\s+exciting news on\\s+(.+?)\\.\\s+Transfer money to family and friends or pay Merchants at ZERO charges every weekend using\\s+(.+?)\\.\\s+Click the link\\s+https://mtnmymomo\\.onelink\\.me/[a-zA-Z0-9]+/[a-zA-Z0-9]+\\s+to download the app and enjoy free transactions\\.\\s+Terms and Conditions apply\\.",
     "fields": {},
-    "direction": "balance",
+    "direction": "info",
     "version": 1
   },
   "d8dc728f8096fa03c2539176d5d5fa3ea58cc358d35b02dcb955fafef0046c47": {
@@ -513,7 +513,7 @@
         "kind": "reference"
       }
     },
-    "direction": "balance",
+    "direction": "info",
     "version": 1
   },
   "e4afd3dcecdd03610db257fe6189761302040ad41165c95cec8750245a7e4f7b": {
@@ -558,7 +558,7 @@
         "note": "maintenance window start"
       }
     },
-    "direction": "balance",
+    "direction": "info",
     "version": 1
   },
   "edc558e49b9632d53097c2aff7a989e112628e3d132050fc1dbeaf5714023c33": {
@@ -604,7 +604,7 @@
         "note": "bonus percentage for recharges"
       }
     },
-    "direction": "other",
+    "direction": "info",
     "version": 1
   }
 }

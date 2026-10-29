@@ -20,12 +20,13 @@ Output: a single JSON object, no markdown fences, no prose, no explanation. The 
 
 - "pattern" (string): a Go RE2-compatible regex with named capture groups using (?P<name>...) syntax. RE2 does NOT support lookahead, lookbehind, or backreferences. Escape all regex metacharacters that appear literally in the sample.
 - "fields" (object): map from each capture group name to {"kind": <string>, "optional"?: bool, "note"?: string}. The kind must be one of: "amount", "currency", "reference", "msisdn", "counterparty", "date", "time", "balance", "fee", "other".
-- "direction" (string): one of "debit", "credit", "fee", "balance". Choose the primary intent of the message.
+- "direction" (string): one of "debit", "credit", "fee", "balance", "info". Choose the primary intent of the message. Use "info" for any message that neither moves money nor reports the account balance: promotions, login or OTP codes, service or maintenance notices.
 
 Rules that will be enforced by validation:
-1. The pattern MUST match the sample body when compiled with Go's regexp package.
-2. Every non-optional field MUST have a corresponding named capture group in the pattern.
-3. Every non-optional field MUST extract a non-empty value from the sample.
+1. "direction" MUST be one of the five values above.
+2. The pattern MUST match the sample body when compiled with Go's regexp package.
+3. Every non-optional field MUST have a corresponding named capture group in the pattern.
+4. Every non-optional field MUST extract a non-empty value from the sample.
 
 Guidance for good specs:
 - Capture semantic values (12.34, JOHN DOE, 52086662958), not template literal text.

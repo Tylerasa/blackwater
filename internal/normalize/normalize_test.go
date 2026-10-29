@@ -21,12 +21,12 @@ func TestParsePesewas(t *testing.T) {
 		{"GHS 5", 500, false},
 		{"GHS3.00", 300, false},
 		{"GH¢50.00", 5000, false},
-		{"12.5", 1250, false},     // 1-digit fractional padded
-		{"12.345", 1234, false},   // 3-digit truncated
-		{".50", 50, false},        // no integer part
+		{"12.5", 1250, false},   // 1-digit fractional padded
+		{"12.345", 1234, false}, // 3-digit truncated
+		{".50", 50, false},      // no integer part
 		{"", 0, true},
 		{"abc", 0, true},
-		{"-5.00", 0, true},        // negatives rejected
+		{"-5.00", 0, true}, // negatives rejected
 	}
 	for _, c := range cases {
 		got, err := parsePesewas(c.in)
@@ -47,7 +47,10 @@ func TestParsePesewas(t *testing.T) {
 }
 
 func TestPesewasToGHS(t *testing.T) {
-	cases := []struct{ in int64; want string }{
+	cases := []struct {
+		in   int64
+		want string
+	}{
 		{0, "0.00"},
 		{5, "0.05"},
 		{50, "0.50"},
@@ -190,5 +193,81 @@ func TestNormalizeAmountGHSDisplay(t *testing.T) {
 	tx := Transaction{Amount: 123456}
 	if got := tx.AmountGHS(); got != "1234.56" {
 		t.Errorf("AmountGHS: got %q, want %q", got, "1234.56")
+	}
+}
+
+func TestNormalizeSameKindFieldsPickStableWinner(t *testing.T) {
+	// Shape of a real credit template: two balance fields and two
+	// reference fields. The field named after its kind must win every
+	// time, not whichever the map happens to yield first.
+	s := spec.Spec{
+		Direction: spec.DirectionCredit,
+		Fields: map[string]spec.Field{
+			"amount":            {Kind: spec.KindAmount},
+			"available_balance": {Kind: spec.KindBalance, Optional: true},
+			"balance":           {Kind: spec.KindBalance},
+			"reference":         {Kind: spec.KindReference},
+			"transaction_id":    {Kind: spec.KindReference},
+		},
+	}
+	fields := map[string]string{
+		"amount":            "10.00",
+		"available_balance": "5.00",
+		"balance":           "7.50",
+		"reference":         "Q",
+		"transaction_id":    "50000000001",
+	}
+	for i := 0; i < 50; i++ {
+		tx, err := Normalize(s, fields, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tx.Balance != 750 {
+			t.Fatalf("run %d: balance got %d, want 750 from the \"balance\" field", i, tx.Balance)
+		}
+		if tx.Reference != "Q" {
+			t.Fatalf("run %d: reference got %q, want \"Q\" from the \"reference\" field", i, tx.Reference)
+		}
+	}
+}
+
+func TestFieldOrder(t *testing.T) {
+	s := spec.Spec{Fields: map[string]spec.Field{
+		"ref_b":     {Kind: spec.KindReference},
+		"ref_a":     {Kind: spec.KindReference, Optional: true},
+		"reference": {Kind: spec.KindReference, Optional: true},
+		"ref_c":     {Kind: spec.KindReference},
+	}}
+	got := fieldOrder(s)
+	want := []string{"reference", "ref_b", "ref_c", "ref_a"}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("fieldOrder = %v, want %v", got, want)
+		}
+	}
+}
+
+func TestNormalizeFallbackTimestampFormats(t *testing.T) {
+	// No date/time in the body, so the timestamp comes from whatever the
+	// source attached to the message.
+	s := spec.Spec{
+		Direction: spec.DirectionDebit,
+		Fields:    map[string]spec.Field{"amount": {Kind: spec.KindAmount}},
+	}
+	want := time.Date(2025, 2, 9, 9, 57, 48, 0, time.UTC)
+	cases := []struct{ name, date string }{
+		{"sms backup xml epoch ms", "1739095068000"},
+		{"ios share rfc3339", "2025-02-09T09:57:48Z"},
+		{"ios share rfc3339 with offset", "2025-02-09T10:57:48+01:00"},
+		{"text export", "Feb 09, 2025  9:57:48 AM"},
+	}
+	for _, c := range cases {
+		tx, err := Normalize(s, map[string]string{"amount": "3.00"}, c.date)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if !tx.Timestamp.Equal(want) {
+			t.Errorf("%s: timestamp got %v, want %v", c.name, tx.Timestamp, want)
+		}
 	}
 }

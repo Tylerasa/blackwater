@@ -224,7 +224,12 @@ func (h *ingestHandler) ingest(w http.ResponseWriter, r *http.Request) {
 	}
 	if res.Err != nil {
 		resp.Error = res.Err.Error()
+		// execute/normalize failures are about the message (it is kept in
+		// the pending queue); a store failure means the DB is broken.
 		status = http.StatusUnprocessableEntity
+		if res.Outcome == pipeline.OutcomeStoreFailed {
+			status = http.StatusInternalServerError
+		}
 	}
 	if res.Outcome == pipeline.OutcomeInserted {
 		resp.RowID = res.RowID
@@ -269,4 +274,3 @@ func safePrefix(s string, n int) string {
 	}
 	return s[:n]
 }
-

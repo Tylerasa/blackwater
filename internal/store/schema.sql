@@ -32,6 +32,23 @@ CREATE INDEX IF NOT EXISTS idx_txn_direction    ON transactions(direction);
 CREATE INDEX IF NOT EXISTS idx_txn_counterparty ON transactions(counterparty);
 CREATE INDEX IF NOT EXISTS idx_txn_fingerprint  ON transactions(fingerprint);
 
+-- Messages that reached the ledger but could not become a transaction yet:
+-- no cached spec, or the spec failed on this body. Kept so a message shared
+-- from the phone is never lost; `ledger generate --db` writes specs for
+-- them and `ledger ingest --pending` retries them. A row leaves this table
+-- once the message is stored or recognised as info.
+CREATE TABLE IF NOT EXISTS pending (
+    message_hash TEXT PRIMARY KEY,
+    fingerprint  TEXT NOT NULL,
+    sender       TEXT NOT NULL,
+    body         TEXT NOT NULL,
+    captured_at  TEXT,
+    -- pipeline outcome: unmatched, execute_failed or normalize_failed
+    reason       TEXT NOT NULL,
+    error        TEXT,
+    queued_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
 CREATE TABLE IF NOT EXISTS schema_migrations (
     version    INTEGER PRIMARY KEY,
     applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))

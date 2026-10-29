@@ -78,6 +78,20 @@ func (it *Iterator) Next() (Record, bool) {
 // Err returns the terminal error if any.
 func (it *Iterator) Err() error { return it.err }
 
+// FromRecords iterates over records already in memory, such as the pending
+// queue read back from the ledger DB. No allowlist is applied: the caller
+// chose these records.
+func FromRecords(records []Record) *Iterator {
+	i := 0
+	return &Iterator{next: func() (Record, bool, error) {
+		if i >= len(records) {
+			return Record{}, false, nil
+		}
+		i++
+		return records[i-1], true, nil
+	}}
+}
+
 // Open detects the format of the input and returns an iterator plus the
 // detected Format.
 //

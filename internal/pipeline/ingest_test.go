@@ -43,6 +43,13 @@ func TestIngestOneUnmatched(t *testing.T) {
 	if res.Fingerprint == "" {
 		t.Error("fingerprint should still be populated for unmatched messages")
 	}
+	pending, err := db.Pending(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pending) != 1 || pending[0].Body != "hello world." || pending[0].Reason != "unmatched" {
+		t.Errorf("unmatched message should be queued, got %+v", pending)
+	}
 }
 
 func TestIngestOneInsertedThenDuplicate(t *testing.T) {
@@ -74,6 +81,9 @@ func TestIngestOneInsertedThenDuplicate(t *testing.T) {
 	if second.Fields["name"] != "world" {
 		t.Errorf("fields not populated: %+v", second.Fields)
 	}
+	if n, _ := db.PendingCount(context.Background()); n != 0 {
+		t.Errorf("stored message should leave the pending queue, %d left", n)
+	}
 
 	// Third pass — hash collides, insert-or-ignore drops it.
 	third := IngestOne(context.Background(), specStore, db, "Test", sample, "")
@@ -101,6 +111,48 @@ func TestIngestOneExecuteFailed(t *testing.T) {
 	res := IngestOne(context.Background(), specStore, db, "Test", "different body", "")
 	if res.Outcome != OutcomeExecuteFailed {
 		t.Fatalf("outcome: got %v, want execute_failed", res.Outcome)
+	}
+	if res.Err == nil {
+		t.Error("expected Err to be set")
+	}
+	pending, err := db.Pending(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pending) != 1 || pending[0].Reason != "execute_failed" || pending[0].Error == "" {
+		t.Errorf("failed message should be queued with its error, got %+v", pending)
+	}
+}
+
+func TestIngestOneIgnoresInfo(t *testing.T) {
+	specStore, db := newSetup(t)
+	ctx := context.Background()
+	body := "hello world."
+	first := IngestOne(ctx, specStore, db, "Test", body, "")
+	sp := helloSpec()
+	sp.Fingerprint = first.Fingerprint
+	sp.Direction = spec.DirectionInfo
+	specStore.Put(sp)
+
+	res := IngestOne(ctx, specStore, db, "Test", body, "")
+	if res.Outcome != OutcomeIgnored {
+		t.Fatalf("outcome: got %v, want ignored", res.Outcome)
+	}
+	if n, _ := db.Count(ctx); n != 0 {
+		t.Errorf("info message stored as %d transaction(s)", n)
+	}
+	if n, _ := db.PendingCount(ctx); n != 0 {
+		t.Errorf("recognised info message should leave the pending queue, %d left", n)
+	}
+}
+
+func TestIngestOneStoreFailed(t *testing.T) {
+	specStore, db := newSetup(t)
+	db.Close() // every query now fails
+
+	res := IngestOne(context.Background(), specStore, db, "Test", "hello world.", "")
+	if res.Outcome != OutcomeStoreFailed {
+		t.Fatalf("outcome: got %v, want store_failed", res.Outcome)
 	}
 	if res.Err == nil {
 		t.Error("expected Err to be set")

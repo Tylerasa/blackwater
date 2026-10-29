@@ -12,12 +12,14 @@ import (
 	"github.com/Tylerasa/blackwater/internal/corpus"
 	"github.com/Tylerasa/blackwater/internal/fingerprint"
 	"github.com/Tylerasa/blackwater/internal/spec"
+	ledgerstore "github.com/Tylerasa/blackwater/internal/store"
 	"github.com/spf13/cobra"
 )
 
 func newGenerateCmd() *cobra.Command {
 	var (
 		input       string
+		dbPath      string
 		templates   string
 		allowlist   []string
 		limit       int
@@ -37,11 +39,16 @@ saves it to templates.json.
 Each unseen fingerprint costs one API call (or a small number if retries are
 needed). Templates cached from previous runs are skipped for free.
 
+Pass --db instead of --input to work from a ledger DB's pending queue: the
+messages ` + "`ledger serve`" + ` or ` + "`ledger ingest`" + ` could not parse yet. Afterwards,
+` + "`ledger ingest --pending --db <db>`" + ` stores them.
+
 Requires ANTHROPIC_API_KEY. Model defaults to Claude Haiku 4.5; override
 with LEDGER_MODEL if you want Sonnet or Opus.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runGenerate(cmd.Context(), cmd.OutOrStdout(), generateOpts{
 				input:       input,
+				dbPath:      dbPath,
 				templates:   templates,
 				allowlist:   allowlist,
 				limit:       limit,
@@ -53,6 +60,7 @@ with LEDGER_MODEL if you want Sonnet or Opus.`,
 		},
 	}
 	cmd.Flags().StringVar(&input, "input", "", "path to SMS dump")
+	cmd.Flags().StringVar(&dbPath, "db", "", "use this ledger DB's pending queue instead of --input")
 	cmd.Flags().StringVar(&templates, "templates", "templates/templates.json", "path to templates cache")
 	cmd.Flags().StringSliceVar(&allowlist, "allowlist", nil, "override sender allowlist")
 	cmd.Flags().IntVar(&limit, "limit", 0, "stop after generating N specs (0 = no limit)")
@@ -60,12 +68,12 @@ with LEDGER_MODEL if you want Sonnet or Opus.`,
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "skip the pre-flight confirmation prompt")
 	cmd.Flags().StringVar(&targetFP, "fingerprint", "", "only generate for this specific fingerprint (hash prefix ok)")
 	cmd.Flags().IntVar(&maxAttempts, "max-attempts", 3, "retry limit per template")
-	_ = cmd.MarkFlagRequired("input")
 	return cmd
 }
 
 type generateOpts struct {
 	input       string
+	dbPath      string
 	templates   string
 	allowlist   []string
 	limit       int
@@ -88,6 +96,9 @@ func runGenerate(ctx context.Context, w io.Writer, o generateOpts) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	if (o.input == "") == (o.dbPath == "") {
+		return fmt.Errorf("pass either --input or --db")
+	}
 	store, err := spec.Load(o.templates)
 	if err != nil {
 		return err
@@ -98,9 +109,13 @@ func runGenerate(ctx context.Context, w io.Writer, o generateOpts) error {
 	}
 	fmt.Fprintf(w, "model: %s\n", client.Model)
 
-	// Walk the dump once, collect one candidate per unseen fingerprint.
+	it, err := openGenerateSource(ctx, o)
+	if err != nil {
+		return err
+	}
+	// Walk the source once, collect one candidate per unseen fingerprint.
 	// First sample body per fingerprint wins — deterministic enough for now.
-	candidates, total, err := collectCandidates(o.input, o.allowlist, store, o.targetFP)
+	candidates, total, err := collectCandidates(it, store, o.targetFP)
 	if err != nil {
 		return err
 	}
@@ -167,11 +182,26 @@ func runGenerate(ctx context.Context, w io.Writer, o generateOpts) error {
 	return nil
 }
 
-func collectCandidates(input string, allowlist []string, store *spec.Store, targetFP string) ([]candidate, int, error) {
-	it, _, err := corpus.Open(input, allowlist)
-	if err != nil {
-		return nil, 0, err
+// openGenerateSource returns the messages to look for unseen fingerprints
+// in: a dump file, or the pending queue of a ledger DB.
+func openGenerateSource(ctx context.Context, o generateOpts) (*corpus.Iterator, error) {
+	if o.dbPath == "" {
+		it, _, err := corpus.Open(o.input, o.allowlist)
+		return it, err
 	}
+	db, err := ledgerstore.Open(o.dbPath)
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	records, err := pendingRecords(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	return corpus.FromRecords(records), nil
+}
+
+func collectCandidates(it *corpus.Iterator, store *spec.Store, targetFP string) ([]candidate, int, error) {
 	byFP := map[string]*candidate{}
 	total := 0
 	for {

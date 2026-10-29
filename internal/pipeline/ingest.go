@@ -21,18 +21,27 @@ import (
 type Outcome int
 
 const (
-	// OutcomeUnmatched means no cached spec matches the fingerprint.
+	// OutcomeUnmatched means no cached spec matches the fingerprint. The
+	// message is kept in the pending table.
 	OutcomeUnmatched Outcome = iota
 	// OutcomeExecuteFailed means the spec matched by fingerprint but its
 	// regex did not match the body (drift between generation and now).
+	// The message is kept in the pending table.
 	OutcomeExecuteFailed
 	// OutcomeNormalizeFailed means fields extracted but normalisation
-	// choked (e.g. unparseable amount for a required field).
+	// choked (e.g. unparseable amount for a required field). The message
+	// is kept in the pending table.
 	OutcomeNormalizeFailed
 	// OutcomeInserted means a new transaction row was persisted.
 	OutcomeInserted
 	// OutcomeDuplicate means the message hash was already in the DB.
 	OutcomeDuplicate
+	// OutcomeIgnored means the spec marks the template as info (promo,
+	// login code, notice), so nothing was stored.
+	OutcomeIgnored
+	// OutcomeStoreFailed means the DB itself failed. Unlike the outcomes
+	// above, this is an infra problem, not something about the message.
+	OutcomeStoreFailed
 )
 
 func (o Outcome) String() string {
@@ -47,6 +56,10 @@ func (o Outcome) String() string {
 		return "inserted"
 	case OutcomeDuplicate:
 		return "duplicate"
+	case OutcomeIgnored:
+		return "ignored"
+	case OutcomeStoreFailed:
+		return "store_failed"
 	default:
 		return "unknown"
 	}
@@ -59,21 +72,25 @@ type Result struct {
 	Outcome     Outcome
 	Fingerprint string
 	Skeleton    string
-	Err         error // set for OutcomeExecuteFailed / OutcomeNormalizeFailed
+	Err         error // set for OutcomeExecuteFailed / OutcomeNormalizeFailed / OutcomeStoreFailed
 
-	// Populated only on OutcomeInserted or OutcomeDuplicate.
-	RowID       int64
-	Direction   spec.Direction
-	Fields      map[string]string
+	// RowID and Fields are populated on OutcomeInserted or
+	// OutcomeDuplicate; Direction on those and OutcomeIgnored.
+	RowID     int64
+	Direction spec.Direction
+	Fields    map[string]string
 }
 
 // IngestOne is the workhorse. Given a spec store, a db store, and one raw
 // (sender, body, capturedAt) triple, it fingerprints, looks up a spec,
 // executes it, normalises the fields, and INSERT-OR-IGNOREs into the DB.
+// A message that can't become a transaction yet goes to the pending table
+// instead; one that later succeeds is removed from it.
 //
-// capturedAt is the ISO-8601 timestamp the message was received on the
-// user's phone — used as a timestamp fallback when the message body has
-// no date/time captures of its own. Empty string is allowed.
+// capturedAt is the timestamp that came with the message (epoch ms from
+// an XML dump, RFC 3339 from the phone, or the text export's date line) —
+// used as a timestamp fallback when the message body has no date/time
+// captures of its own. Empty string is allowed.
 func IngestOne(
 	ctx context.Context,
 	specStore *spec.Store,
@@ -82,29 +99,62 @@ func IngestOne(
 ) Result {
 	h, skeleton := fingerprint.Fingerprint(sender, body)
 	res := Result{Fingerprint: h, Skeleton: skeleton}
+	msgHash := store.MessageHash(sender, body)
+
+	// queue records a message we couldn't store so it isn't lost.
+	queue := func(o Outcome, cause error) Result {
+		p := store.PendingMessage{
+			MessageHash: msgHash,
+			Fingerprint: h,
+			Sender:      sender,
+			Body:        body,
+			CapturedAt:  capturedAt,
+			Reason:      o.String(),
+		}
+		if cause != nil {
+			p.Error = cause.Error()
+		}
+		if err := db.Queue(ctx, p); err != nil {
+			res.Outcome = OutcomeStoreFailed
+			res.Err = err
+			return res
+		}
+		res.Outcome = o
+		res.Err = cause
+		return res
+	}
 
 	sp, ok := specStore.Get(h)
 	if !ok {
-		res.Outcome = OutcomeUnmatched
+		return queue(OutcomeUnmatched, nil)
+	}
+	if sp.Direction == spec.DirectionInfo {
+		if err := db.Dequeue(ctx, msgHash); err != nil {
+			res.Outcome = OutcomeStoreFailed
+			res.Err = err
+			return res
+		}
+		res.Outcome = OutcomeIgnored
+		res.Direction = sp.Direction
 		return res
 	}
 	fields, err := spec.Execute(sp, body)
 	if err != nil {
-		res.Outcome = OutcomeExecuteFailed
-		res.Err = err
-		return res
+		return queue(OutcomeExecuteFailed, err)
 	}
 	tx, err := normalize.Normalize(sp, fields, capturedAt)
 	if err != nil {
-		res.Outcome = OutcomeNormalizeFailed
-		res.Err = err
+		return queue(OutcomeNormalizeFailed, err)
+	}
+	insertRes, err := db.Insert(ctx, msgHash, tx)
+	if err != nil {
+		res.Outcome = OutcomeStoreFailed
+		res.Err = fmt.Errorf("insert: %w", err)
 		return res
 	}
-	insertRes, err := db.Insert(ctx, store.MessageHash(sender, body), tx)
-	if err != nil {
-		// db errors are infra failures, not per-message issues — bubble up.
-		res.Outcome = OutcomeExecuteFailed
-		res.Err = fmt.Errorf("insert: %w", err)
+	if err := db.Dequeue(ctx, msgHash); err != nil {
+		res.Outcome = OutcomeStoreFailed
+		res.Err = err
 		return res
 	}
 	res.Direction = tx.Direction
@@ -117,4 +167,3 @@ func IngestOne(
 	}
 	return res
 }
-

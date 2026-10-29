@@ -103,9 +103,9 @@ func runExport(logw io.Writer, o exportOpts) error {
 	}
 
 	var (
-		total, matched, exported int
-		normalizeErrors          []string
-		unmatched                = map[string]int{}
+		total, matched, exported, ignored int
+		normalizeErrors                   []string
+		unmatched                         = map[string]int{}
 	)
 	for {
 		r, ok := it.Next()
@@ -117,6 +117,10 @@ func runExport(logw io.Writer, o exportOpts) error {
 		s, has := store.Get(h)
 		if !has {
 			unmatched[h]++
+			continue
+		}
+		if s.Direction == spec.DirectionInfo {
+			ignored++
 			continue
 		}
 		fields, err := spec.Execute(s, r.Body)
@@ -148,6 +152,7 @@ func runExport(logw io.Writer, o exportOpts) error {
 	fmt.Fprintf(logw, "total messages : %d\n", total)
 	fmt.Fprintf(logw, "matched        : %d\n", matched)
 	fmt.Fprintf(logw, "exported rows  : %d\n", exported)
+	fmt.Fprintf(logw, "ignored (info) : %d\n", ignored)
 	fmt.Fprintf(logw, "unmatched      : %d messages across %d fingerprints\n",
 		sumMap(unmatched), len(unmatched))
 	if len(normalizeErrors) > 0 {
@@ -158,7 +163,10 @@ func runExport(logw io.Writer, o exportOpts) error {
 	}
 	if len(unmatched) > 0 {
 		fmt.Fprintln(logw, "unmatched fingerprints (top by frequency):")
-		type kv struct{ h string; c int }
+		type kv struct {
+			h string
+			c int
+		}
 		xs := make([]kv, 0, len(unmatched))
 		for h, c := range unmatched {
 			xs = append(xs, kv{h, c})

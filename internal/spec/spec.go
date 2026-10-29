@@ -21,7 +21,20 @@ const (
 	DirectionCredit  Direction = "credit"
 	DirectionFee     Direction = "fee"
 	DirectionBalance Direction = "balance"
+	// DirectionInfo marks a template that moves no money: promos, login
+	// codes, service notices. Having a spec stops it showing up as
+	// unmatched, but it is never stored as a transaction.
+	DirectionInfo Direction = "info"
 )
+
+// Valid reports whether d is one of the declared directions.
+func (d Direction) Valid() bool {
+	switch d {
+	case DirectionDebit, DirectionCredit, DirectionFee, DirectionBalance, DirectionInfo:
+		return true
+	}
+	return false
+}
 
 // Kind is the semantic category of a captured field. It tells downstream
 // normalisation how to interpret the raw string.
@@ -84,10 +97,13 @@ func Execute(s Spec, body string) (map[string]string, error) {
 	return out, nil
 }
 
-// Validate asserts the spec compiles, matches the sample, and extracts a
-// non-empty value for every required field. A spec that fails validation
-// must never be cached.
+// Validate asserts the spec has a known direction, compiles, matches the
+// sample, and extracts a non-empty value for every required field. A spec
+// that fails validation must never be cached.
 func Validate(s Spec, sample string) error {
+	if !s.Direction.Valid() {
+		return fmt.Errorf("spec: direction %q is not one of debit, credit, fee, balance, info", s.Direction)
+	}
 	if s.Pattern == "" {
 		return errors.New("spec: empty pattern")
 	}
@@ -120,4 +136,3 @@ func Validate(s Spec, sample string) error {
 	}
 	return nil
 }
-

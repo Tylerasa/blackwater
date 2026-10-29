@@ -192,7 +192,12 @@ On phone:
 3. If BlackWater isn't there: tap **More…** at the end of the row and
    toggle it on. iOS hides new extensions until you enable them.
 4. Tap BlackWater → confirm sender → **Send**
-5. The extension should show "Saved — Recorded as debit" (or similar)
+5. The extension should show "Saved — Recorded as debit" (or similar).
+   "Queued on your Mac" means no template can read that message yet;
+   it is kept in the DB and added once you run
+   `ledger generate --db ~/ledger.db` then
+   `ledger ingest --pending --db ~/ledger.db`. Restart `ledger serve`
+   afterwards so it loads the new templates.
 
 On Mac, the `ledger serve` log should show:
 ```

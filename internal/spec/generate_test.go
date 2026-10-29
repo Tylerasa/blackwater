@@ -142,6 +142,30 @@ func TestGenerateGivesUp(t *testing.T) {
 	}
 }
 
+func TestGenerateRetriesOnUnknownDirection(t *testing.T) {
+	// "other" used to slip through and get stored as a zero-amount
+	// transaction. Validate now rejects it and the model gets told why.
+	other := strings.Replace(goodSpecJSON, `"direction": "debit"`, `"direction": "other"`, 1)
+	m := &mockClient{responses: []string{other, goodSpecJSON}}
+
+	s, err := Generate(context.Background(), GenerateOptions{
+		Sample: sampleBody,
+		Client: m,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Direction != DirectionDebit {
+		t.Errorf("direction: got %q, want debit", s.Direction)
+	}
+	if len(m.calls) != 2 {
+		t.Fatalf("expected 2 calls, got %d", len(m.calls))
+	}
+	if !strings.Contains(m.calls[1].user, `direction "other"`) {
+		t.Errorf("retry prompt should name the bad direction: %s", m.calls[1].user)
+	}
+}
+
 func TestGenerateHandlesMarkdownFences(t *testing.T) {
 	wrapped := "```json\n" + goodSpecJSON + "\n```"
 	m := &mockClient{responses: []string{wrapped}}

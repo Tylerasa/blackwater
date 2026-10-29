@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -59,6 +60,25 @@ func TestIngestUnmatchedReturns200(t *testing.T) {
 	}
 	if resp.Fingerprint == "" {
 		t.Error("fingerprint should be returned even when unmatched")
+	}
+	if n, _ := h.db.PendingCount(context.Background()); n != 1 {
+		t.Errorf("unmatched message should be queued on the server, got %d pending", n)
+	}
+}
+
+func TestIngestStoreFailureReturns500(t *testing.T) {
+	h := newTestHandler(t, "")
+	h.db.Close()
+	rec := post(t, h, ingestRequest{Sender: "MTN", Body: "hello"}, nil)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status: got %d want 500: %s", rec.Code, rec.Body.String())
+	}
+	var resp ingestResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.Outcome != "store_failed" {
+		t.Errorf("outcome: got %q, want store_failed", resp.Outcome)
 	}
 }
 
