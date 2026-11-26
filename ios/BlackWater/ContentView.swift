@@ -1,6 +1,7 @@
 //  ContentView.swift
 //
-//  Container app UI. Two responsibilities:
+//  Mac server settings, opened from the dashboard's menu. Two
+//  responsibilities:
 //    1. Configure the Mac's ledger server URL + optional bearer token.
 //    2. Confirm reachability with a Test button that pings /health.
 //
@@ -14,6 +15,7 @@ struct ContentView: View {
     @State private var health: HealthResponse?
     @State private var healthState: HealthState = .unknown
     @State private var testing = false
+    @Environment(\.dismiss) private var dismiss
 
     enum HealthState { case unknown, ok, unreachable }
 
@@ -71,6 +73,14 @@ struct ContentView: View {
                 }
             }
             .navigationTitle("BlackWater")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        save()
+                        dismiss()
+                    }
+                }
+            }
         }
         .task { await test() }
     }

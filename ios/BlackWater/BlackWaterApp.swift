@@ -1,8 +1,8 @@
 //  BlackWaterApp.swift
 //
-//  The container app exists because iOS requires the Share Extension to be
-//  bundled inside a full app. It has no real UI beyond an instructions
-//  screen — the actual work happens in BlackWaterShareExtension.
+//  The container app shows the dashboard (DashboardView) and holds the Mac
+//  server settings (ContentView). Saving messages happens in
+//  BlackWaterShareExtension.
 
 import SwiftUI
 
@@ -10,7 +10,7 @@ import SwiftUI
 struct BlackWaterApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            DashboardView()
         }
     }
 }

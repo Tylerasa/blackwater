@@ -35,7 +35,8 @@ running while you use your phone.
 
 ## What's in this directory
 
-- `BlackWater/` — the container app (SwiftUI, ~150 lines)
+- `BlackWater/` — the container app: the dashboard (`DashboardView.swift`,
+  `Summary.swift`) and the Mac server settings (`ContentView.swift`)
 - `BlackWaterShareExtension/` — the share sheet handler that POSTs
 - Two `.entitlements` files preconfigured for one App Group
 - Extension's `Info.plist` preconfigured for local networking
@@ -73,10 +74,15 @@ committed ones.
 ### 2. Wire in the committed Swift sources
 
 In Xcode's Project navigator: right-click `BlackWater` group →
-**Add Files to "BlackWater"…** → select these three:
+**Add Files to "BlackWater"…** → select these five:
 - `BlackWaterApp.swift`
 - `ContentView.swift`
 - `InboxStore.swift`
+- `DashboardView.swift`
+- `Summary.swift`
+
+Only `InboxStore.swift` is shared with the extension (step 4); the other
+four belong to the BlackWater target alone.
 
 Uncheck "Copy items if needed" (reference the repo files, don't duplicate).
 Ensure the **BlackWater** target is checked.
@@ -173,7 +179,8 @@ Note the `.local` URL — that's what you paste on the phone.
 
 ## Configure the iPhone
 
-Open BlackWater on the phone:
+Open BlackWater on the phone. It opens to the dashboard; tap **…** →
+**Mac server…** (or **Set Mac address** on first launch):
 
 1. Paste the server URL exactly as shown by the server output, e.g.
    `http://sylvesters-mac.local:9090`. Some Macs report as
