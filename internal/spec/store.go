@@ -79,6 +79,11 @@ func (s *Store) Put(sp Spec) {
 	s.specs[sp.Fingerprint] = sp
 }
 
+// Delete removes the spec for a fingerprint, if any.
+func (s *Store) Delete(fp string) {
+	delete(s.specs, fp)
+}
+
 // Len returns the number of specs.
 func (s *Store) Len() int { return len(s.specs) }
 

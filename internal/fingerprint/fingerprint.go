@@ -6,7 +6,10 @@
 // templates don't. That hash is the cache key for a parsing Spec.
 //
 // Ordering of the masks matters and is the main source of subtle bugs:
-//   - amount first, because it is the most specific pattern (has a currency
+//   - free-text references first, because they are raw user input ("Q",
+//     "rent", a name in lowercase) that no other rule reliably masks, and
+//     their length must be measured before other tokens rewrite it
+//   - amount next, because it is the most specific pattern (has a currency
 //     prefix/suffix) — waiting risks its digits being eaten by NUM or REF
 //   - msisdn before ref, because a bare 10-digit phone number is a valid
 //     alphanumeric run of 8+ chars and would otherwise be swallowed by REF
@@ -37,13 +40,21 @@ const (
 	timeToken   = "<TIME>"
 	numToken    = "<NUM>"
 	nameToken   = "<NAME>"
+	textToken   = "<TEXT>"
 )
 
 var (
+	// the free-text reference the sender typed ("Reference: Q.",
+	// "Reference: rent."), up to the next period. Capped at 40 characters so
+	// a long structured reference ("Reference: JOHN DOE ,210..., from FBL
+	// Fidelity Bank Limited.") keeps its shape and its own fingerprint.
+	reFreeText = regexp.MustCompile(`(?i)\b(reference:)[^.\n]{0,40}\.`)
+
 	// currency amounts: GHS / GH¢ / Ghc, prefix or suffix, with optional
-	// thousands separators and decimals.
+	// thousands separators and decimals. A prefixed amount may have no
+	// whole part ("GHS .50") or a minus sign ("GHS-5.00").
 	reAmount = regexp.MustCompile(
-		`(?i)(?:gh[¢c]|ghs)\s*\d+(?:,\d{3})*(?:\.\d{1,2})?` +
+		`(?i)(?:gh[¢c]|ghs)\s*-?\s*(?:\d+(?:,\d{3})*(?:\.\d{1,2})?|\.\d{1,2})` +
 			`|\d+(?:,\d{3})*(?:\.\d{1,2})?\s*(?:gh[¢c]|ghs)`,
 	)
 
@@ -77,12 +88,19 @@ var (
 	reName = regexp.MustCompile(`\b[A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+)+\b`)
 
 	reWhitespace = regexp.MustCompile(`\s+`)
+
+	// Senders are inconsistent about spaces around punctuation ("Name,Amount"
+	// vs "Name, Amount", "DOE . Current" vs "DOE. Current"). Normalising them
+	// keeps one template from splitting into several fingerprints.
+	reSpaceBeforePunct = regexp.MustCompile(`\s+([,.])`)
+	reCommaSpace       = regexp.MustCompile(`,\s*`)
 )
 
 // mask applies every substitution in the required order and returns the
 // result unlowered and uncollapsed — callers do the final normalisation so
 // tests can inspect intermediate state if useful.
 func mask(body string) string {
+	body = reFreeText.ReplaceAllString(body, "$1 "+textToken+".")
 	body = reAmount.ReplaceAllString(body, amtToken)
 	body = reMSISDN.ReplaceAllString(body, msisdnToken)
 	body = reDate.ReplaceAllString(body, dateToken)
@@ -112,6 +130,8 @@ func Fingerprint(sender, body string) (hash string, skeleton string) {
 
 	masked := mask(body)
 	masked = reWhitespace.ReplaceAllString(masked, " ")
+	masked = reSpaceBeforePunct.ReplaceAllString(masked, "$1")
+	masked = reCommaSpace.ReplaceAllString(masked, ", ")
 	masked = strings.ToLower(strings.TrimSpace(masked))
 
 	skeleton = senderNorm + ": " + masked

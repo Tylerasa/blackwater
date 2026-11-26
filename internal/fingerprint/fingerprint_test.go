@@ -313,3 +313,41 @@ func TestSkeletonPIIFree(t *testing.T) {
 		}
 	}
 }
+
+// One template must keep one fingerprint even when the parts the sender
+// varies by hand (free-text reference, spacing, odd amount spellings)
+// differ between messages.
+func TestSameTemplateVariantsCollide(t *testing.T) {
+	groups := [][]string{
+		{
+			"Payment made for GHS 5.00 to JOHN DOE. Reference: Q. Transaction ID: 50000000001.",
+			"Payment made for GHS 7.50 to JANE DOE. Reference: rent for june. Transaction ID: 50000000002.",
+			"Payment made for GHS 1.00 to JOHN DOE. Reference: . Transaction ID: 50000000003.",
+		},
+		{
+			"JOHN DOE, Amount: GHS 20.00, Ref: AB12345678, Current Bal:GHS 100.00.",
+			"JOHN DOE,Amount: GHS 20.00, Ref: AB12345679 , Current Bal:GHS 80.00.",
+		},
+		{
+			"GHS 12.50 debited from ac ***0000 on 29-OCT-26.",
+			"GHS .50 debited from ac ***0000 on 29-OCT-26.",
+			"GHS-5.00 debited from ac ***0000 on 29-OCT-26.",
+		},
+	}
+	for _, g := range groups {
+		want, sk := Fingerprint("MobileMoney", g[0])
+		for _, body := range g[1:] {
+			if got, sk2 := Fingerprint("MobileMoney", body); got != want {
+				t.Errorf("variants should share a fingerprint:\n  %s\n  %s", sk, sk2)
+			}
+		}
+	}
+	// A long structured reference is a different template, not free text.
+	long, _ := Fingerprint("MobileMoney",
+		"Payment received for GHS 200.00 from JOHN DOE. Reference: JOHN DOE ,21000000XX, from FBL Fidelity Bank Limited. Transaction ID: 50000000005.")
+	short, _ := Fingerprint("MobileMoney",
+		"Payment received for GHS 200.00 from JOHN DOE. Reference: Q. Transaction ID: 50000000005.")
+	if long == short {
+		t.Error("a long structured reference should keep its own fingerprint")
+	}
+}
