@@ -170,16 +170,13 @@
   "196f7f73b61d24ef54bcae7b082834c889398816007a41c9170894e1c6cfc46f": {
     "fingerprint": "196f7f73b61d24ef54bcae7b082834c889398816007a41c9170894e1c6cfc46f",
     "sender": "ECOBANK",
-    "pattern": "GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+Debited from ac \\*\\*\\*(?P\u003cnum\u003e\\d+)\\s+REF:(?P\u003cref\u003e\\w+)\\s+(?P\u003ccounterparty\u003e.+?)\\s+ON REF:[A-Z0-9]+\\s+VODAFONE_CASH\\s+MOBILE NO\\s+(?P\u003cmsisdn\u003e\\d+)\\s+on\\s+(?P\u003cdate\u003e\\d{2}-[A-Z]{3}-\\d{2})\\.\\s+Your Available Balance is GHS\\s+(?P\u003cbalance\u003e[0-9.,]+)\\.\\s+Keep your Password \u0026 PIN confidential\\.",
+    "pattern": "^GHS\\s*\\.?(?P\u003camount\u003e[0-9.,]+)\\s*Debited from ac \\*\\*\\*(?P\u003cnum\u003e\\d+)\\s*REF:(?P\u003creference\u003e[A-Za-z0-9]+)\\s*(?:[A-Z\\s]+)?REF:(?P\u003cref2\u003e[A-Za-z0-9]+)\\s*VODAFONE_CASH\\s*MOBILE\\s*NO\\s*(?P\u003cmsisdn\u003e\\d+)\\s*on\\s*(?P\u003cdate\u003e\\d{2}-[A-Z]{3}-\\d{2})\\.\\s*Your Available Balance is GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.\\s*Keep your Password \u0026 PIN confidential\\.",
     "fields": {
       "amount": {
         "kind": "amount"
       },
       "balance": {
         "kind": "balance"
-      },
-      "counterparty": {
-        "kind": "counterparty"
       },
       "date": {
         "kind": "date"
@@ -189,9 +186,13 @@
       },
       "num": {
         "kind": "other",
-        "note": "last 4 digits of account"
+        "note": "account last 4 digits"
       },
-      "ref": {
+      "ref2": {
+        "kind": "reference",
+        "optional": true
+      },
+      "reference": {
         "kind": "reference"
       }
     },
@@ -201,16 +202,17 @@
   "1afd31a8f0dafb78e5103f8e73f65e57abc4f18db57d369ecbfbc4e8a795ab29": {
     "fingerprint": "1afd31a8f0dafb78e5103f8e73f65e57abc4f18db57d369ecbfbc4e8a795ab29",
     "sender": "Fidelity",
-    "pattern": "^Debit Alert,\\s+Amount:\\s+GHS\\s*(?P\u003camount\u003e[0-9.,]+),\\s+Acct Num:\\s+(?P\u003creference\u003e[0-9x]+),\\s+Date:\\s+(?P\u003cdate\u003e\\d{2}-\\d{2}-\\d{4})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2}),\\s+Narration:\\s+(?P\u003cnarration\u003e[^,]+),\\s+(?P\u003ccounterparty\u003e.+?)\\s+-\\s+(?P\u003cmsisdn\u003e\\d+)\\s+-\\s+.+?\\s+-\\s+\\d+,\\s+Current bal:GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.?$",
+    "pattern": "^Debit Alert,\\s*Amount:\\s*GHS\\s*-?(?P\u003camount\u003e[0-9.,]+),\\s*Acct Num:\\s*(?P\u003caccount\u003e\\S+),\\s*Date:\\s*(?P\u003cdate\u003e\\d{2}-\\d{2}-\\d{4})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2}),\\s*Narration:\\s*(?P\u003cnarration\u003e.+?)\\s+-\\s+(?P\u003cmsisdn\u003e\\d+)\\s+-\\s+.+?\\s+-\\s+(?P\u003creference\u003e\\d+),\\s*Current bal:\\s*GHS\\s*(?P\u003cbalance\u003e-?[0-9.,]+)\\.",
     "fields": {
+      "account": {
+        "kind": "other",
+        "note": "masked account number"
+      },
       "amount": {
         "kind": "amount"
       },
       "balance": {
         "kind": "balance"
-      },
-      "counterparty": {
-        "kind": "counterparty"
       },
       "date": {
         "kind": "date"
@@ -219,7 +221,8 @@
         "kind": "msisdn"
       },
       "narration": {
-        "kind": "other"
+        "kind": "other",
+        "note": "narration text including sender and recipient network"
       },
       "reference": {
         "kind": "reference"
@@ -383,16 +386,16 @@
   "2b58f432ec776bec3b21e6f84d4b58482da5d011ae3f127acbf739fd19dd905c": {
     "fingerprint": "2b58f432ec776bec3b21e6f84d4b58482da5d011ae3f127acbf739fd19dd905c",
     "sender": "Fidelity",
-    "pattern": "^Debit Alert,\\s*Amount:\\s*GHS(?P\u003camount\u003e[0-9.,]+),\\s*Acct Num:\\s*(?P\u003creference\u003e[0-9x]+),\\s*Date:\\s*(?P\u003cdate\u003e\\d{2}-\\d{2}-\\d{4})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2}),\\s*Narration:\\s*Account to Wallet,\\s*(?P\u003ccounterparty\u003e.+?)\\s+FROM AC\\s+(?P\u003cname\u003e.+?)\\s+TO MTN\\s+-\\s+(?P\u003cmsisdn\u003e\\d+)\\s+-\\s+SESSION ID\\s+-\\s+\\d+\\s+-\\s+UserNarration\\s+-\\s*,\\s*Current bal:GHS(?P\u003cbalance\u003e[0-9.,]+)\\.",
+    "pattern": "^Debit Alert,\\s*Amount:\\s*GHS\\s*(?P\u003camount\u003e[0-9.,]+),\\s*Acct Num:\\s*(?P\u003caccount\u003e\\S+),\\s*Date:\\s*(?P\u003cdate\u003e\\d{2}-\\d{2}-\\d{4})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2}),\\s*Narration:\\s*Account to Wallet,\\s*(?P\u003cnarration\u003e.+?)\\s*-\\s*(?P\u003cmsisdn\u003e\\d+)\\s*-\\s*SESSION ID\\s*-\\s*(?P\u003creference\u003e\\d+)\\s*-\\s*UserNarration\\s*-\\s*,\\s*Current bal:\\s*GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.?",
     "fields": {
+      "account": {
+        "kind": "other"
+      },
       "amount": {
         "kind": "amount"
       },
       "balance": {
         "kind": "balance"
-      },
-      "counterparty": {
-        "kind": "counterparty"
       },
       "date": {
         "kind": "date"
@@ -400,7 +403,7 @@
       "msisdn": {
         "kind": "msisdn"
       },
-      "name": {
+      "narration": {
         "kind": "counterparty"
       },
       "reference": {
@@ -490,8 +493,12 @@
   "33c1836fb12aa00fd3f2e09a1293941c7bff03b24955bf6f0882fc91ff8bbd2d": {
     "fingerprint": "33c1836fb12aa00fd3f2e09a1293941c7bff03b24955bf6f0882fc91ff8bbd2d",
     "sender": "Fidelity",
-    "pattern": "^Credit Alert,Amount:\\s*GHS\\s*(?P\u003camount\u003e[0-9.,]+),\\s*Acct Num:\\s*(?P\u003cmsisdn\u003e[0-9x]+),\\s*Date:\\s*(?P\u003cdate\u003e\\d{2}-\\d{2}-\\d{4})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2}),\\s*Narration:\\s*(?P\u003cnarration\u003e.+?),\\s*EFTLS-\\d{2}-[A-Z]{3}-\\d{4}-\\d{6}-\\d{4}\\s+(?P\u003creference\u003e.+?),\\s*Current bal:GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.$",
+    "pattern": "^Credit Alert,\\s*Amount:\\s*GHS\\s*(?P\u003camount\u003e[0-9.,]+),\\s*Acct Num:\\s*(?P\u003caccount\u003e\\S+),\\s*Date:\\s*(?P\u003cdate\u003e\\d{2}-\\d{2}-\\d{4})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2}),\\s*Narration:\\s*(?P\u003cnarration\u003e.+?)\\s*,\\s*Current bal:\\s*GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.?\\s*$",
     "fields": {
+      "account": {
+        "kind": "other",
+        "note": "masked account number"
+      },
       "amount": {
         "kind": "amount"
       },
@@ -501,17 +508,9 @@
       "date": {
         "kind": "date"
       },
-      "msisdn": {
-        "kind": "msisdn",
-        "note": "Account number, partially masked"
-      },
       "narration": {
-        "kind": "other",
-        "note": "Transaction narration/description"
-      },
-      "reference": {
-        "kind": "reference",
-        "note": "Full EFTLS reference with description"
+        "kind": "counterparty",
+        "note": "narration including transfer reference and payer"
       },
       "time": {
         "kind": "time"
@@ -824,10 +823,14 @@
   "5a1393fde2d0e9e8974aac4df103c3c723c1923739a1a3e6e91bb71ad3aae607": {
     "fingerprint": "5a1393fde2d0e9e8974aac4df103c3c723c1923739a1a3e6e91bb71ad3aae607",
     "sender": "MobileMoney",
-    "pattern": "^Payment received for GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+from\\s+(?P\u003ccounterparty\u003e.+?)\\s+Current Balance:\\s*GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s+\\.\\s*Available Balance:\\s*GHS\\s*[0-9.,]+\\.\\s*Reference:\\s*(?P\u003creference\u003e\\d+)\\.\\s*Transaction ID:\\s*(?P\u003ctransaction_id\u003e\\d+)\\.\\s*TRANSACTION FEE:\\s*(?P\u003cfee\u003e[0-9.,]+)$",
+    "pattern": "^Payment received for GHS\\s*(?P\u003camount\u003e[0-9.,]+) from (?P\u003ccounterparty\u003e.+?)\\s+Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s*\\.\\s*Available Balance: GHS\\s*(?P\u003cavailable_balance\u003e[0-9.,]+)\\.\\s*Reference:\\s*(?P\u003creference\u003e.+?)\\.\\s*Transaction ID:\\s*(?P\u003ctxn_id\u003e\\d+)\\.\\s*TRANSACTION FEE:\\s*(?P\u003cfee\u003e[0-9.,]+)$",
     "fields": {
       "amount": {
         "kind": "amount"
+      },
+      "available_balance": {
+        "kind": "balance",
+        "optional": true
       },
       "balance": {
         "kind": "balance"
@@ -841,9 +844,8 @@
       "reference": {
         "kind": "reference"
       },
-      "transaction_id": {
-        "kind": "reference",
-        "note": "Transaction ID"
+      "txn_id": {
+        "kind": "reference"
       }
     },
     "direction": "credit",
@@ -852,7 +854,7 @@
   "5edc1a71a1f2074f021ec18be69796196e1dd6cf602260080490bee803485824": {
     "fingerprint": "5edc1a71a1f2074f021ec18be69796196e1dd6cf602260080490bee803485824",
     "sender": "MobileMoney",
-    "pattern": "^Your payment of GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?) has been completed at (?P\u003cdate\u003e\\d{4}-\\d{2}-\\d{2})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2})\\.\\s*Your new balance:\\s*GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.\\s*Fee was GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s*Tax was GHS\\s*-\\.\\s*Reference:\\s*(?P\u003creference\u003e.+?),\\d+,[A-Z]\\..*",
+    "pattern": "^Your payment of GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?) has been completed at (?P\u003cdate\u003e\\d{4}-\\d{2}-\\d{2})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2})\\.\\s*Your new balance:\\s*GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.\\s*Fee was GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s*Tax was GHS\\s*-\\.\\s*Reference:\\s*(?P\u003creference\u003e[^.]+)\\.\\s*Financial Transaction Id:\\s*(?P\u003ctxn_id\u003e\\d+)",
     "fields": {
       "amount": {
         "kind": "amount"
@@ -874,6 +876,10 @@
       },
       "time": {
         "kind": "time"
+      },
+      "txn_id": {
+        "kind": "other",
+        "note": "Financial Transaction Id"
       }
     },
     "direction": "debit",
@@ -991,7 +997,7 @@
   "61eb62567b72290d0a51a01238b5bd8215b54f0b6005b2b1060f92bbce1c1615": {
     "fingerprint": "61eb62567b72290d0a51a01238b5bd8215b54f0b6005b2b1060f92bbce1c1615",
     "sender": "MobileMoney",
-    "pattern": "^Your payment of GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?) has been completed at (?P\u003cdate\u003e\\d{4}-\\d{2}-\\d{2})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2})\\.\\s*Reference:\\s*(?P\u003creference\u003e\\d+)\\.\\s*Your new balance:\\s*GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.\\s*Fee was\\s*GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s*Tax charged:\\s*GHS(?P\u003ctax\u003e[0-9.,]+)\\.\\s*Financial Transaction Id:\\s*(?P\u003ctxn_id\u003e\\d+)\\.\\s*External Transaction Id:\\s*-\\.Download the MoMo App for a Faster \u0026 Easier Experience Click here:\\s*https://bit\\.ly/downloadMyMoMo",
+    "pattern": "^Your payment of GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?) has been completed at (?P\u003cdate\u003e\\d{4}-\\d{2}-\\d{2}) (?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2})\\. Reference:\\s*(?P\u003creference\u003e[^.]*)\\.\\s*Your new balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\. Fee was GHS\\s*(?P\u003cfee\u003e[0-9.,]+) Tax charged: GHS(?P\u003ctax\u003e[0-9.,]+)\\. Financial Transaction Id:\\s*(?P\u003ctxnid\u003e\\d+)\\. External Transaction Id:\\s*-\\.Download the MoMo App for a Faster \u0026 Easier Experience Click here: https://bit\\.ly/downloadMyMoMo$",
     "fields": {
       "amount": {
         "kind": "amount"
@@ -1009,18 +1015,19 @@
         "kind": "fee"
       },
       "reference": {
-        "kind": "reference"
+        "kind": "reference",
+        "optional": true
       },
       "tax": {
         "kind": "fee",
-        "note": "tax amount"
+        "note": "tax charged"
       },
       "time": {
         "kind": "time"
       },
-      "txn_id": {
+      "txnid": {
         "kind": "reference",
-        "note": "financial transaction id"
+        "note": "financial transaction ID"
       }
     },
     "direction": "debit",
@@ -1075,17 +1082,10 @@
   "6a3ce88b64bf778076b399e8bb13358cedabeeefc9ad2ade95c20c012bae60b7": {
     "fingerprint": "6a3ce88b64bf778076b399e8bb13358cedabeeefc9ad2ade95c20c012bae60b7",
     "sender": "MobileMoney",
-    "pattern": "^Payment made for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\s+Current Balance:\\s+GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s+\\.\\s+Available Balance:\\s+GHS\\s*(?P\u003cavailable_balance\u003e[0-9.,]+)\\.\\s+Reference:\\s+(?P\u003creference\u003e\\S+)\\.\\s+Transaction ID:\\s+(?P\u003ctransaction_id\u003e\\d+)\\.\\s+Fee charged:\\s+GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s+Tax charged:\\s+(?P\u003ctax\u003e\\d+)\\.\\s+Download the\\s+(?P\u003capp_name\u003e.+?)\\s+for a Faster\\s+\u0026\\s+Easier Experience\\.\\s+Click here:\\s+(?P\u003clink\u003ehttps?://.+)$",
+    "pattern": "^Payment made for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\s+Current Balance:\\s*GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s*\\.\\s*Available Balance:\\s*GHS\\s*[0-9.,]+\\s*\\.\\s*Reference:\\s*(?P\u003creference\u003e[^\\.]*)\\.\\s*Transaction ID:\\s*(?P\u003ctxid\u003e\\d+)\\.\\s*Fee charged:\\s*GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s+Tax charged:\\s*(?P\u003ctax\u003e\\d+)\\.\\s*Download the .+? for a Faster \u0026 .+?\\.\\s*Click here:\\s*https://mtnmymomo\\.onelink\\.me/[^\\s]+",
     "fields": {
       "amount": {
         "kind": "amount"
-      },
-      "app_name": {
-        "kind": "other"
-      },
-      "available_balance": {
-        "kind": "balance",
-        "optional": true
       },
       "balance": {
         "kind": "balance"
@@ -1096,16 +1096,14 @@
       "fee": {
         "kind": "fee"
       },
-      "link": {
-        "kind": "other"
-      },
       "reference": {
-        "kind": "reference"
+        "kind": "reference",
+        "optional": true
       },
       "tax": {
         "kind": "other"
       },
-      "transaction_id": {
+      "txid": {
         "kind": "reference"
       }
     },
@@ -1184,15 +1182,10 @@
   "74880848371058310aa582af9214c6c6c98f56284c6234120980fd554a277714": {
     "fingerprint": "74880848371058310aa582af9214c6c6c98f56284c6234120980fd554a277714",
     "sender": "MobileMoney",
-    "pattern": "^Payment\\s+made\\s+for\\s+GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+to\\s+(?P\u003ccounterparty\u003e.+?)\\.\\s+Current\\s+Balance:\\s+GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.\\s+Available\\s+Balance:\\s+GHS\\s*(?P\u003cavailable_balance\u003e[0-9.,]+)\\.\\s+Reference:\\s+(?P\u003creference\u003e\\d+)\\.\\s+Transaction\\s+ID:\\s+(?P\u003ctransaction_id\u003e\\d+)\\.\\s+Fee\\s+charged:\\s+GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s+TAX\\s+charged:\\s+GHS\\s*(?P\u003ctax\u003e[0-9.,]+)\\.$",
+    "pattern": "^Payment made for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\.\\s*Current Balance:\\s*GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.\\s*Available Balance:\\s*GHS\\s*[0-9.,]+\\.\\s*Reference:\\s*(?P\u003creference\u003e.+?)\\.\\s*Transaction ID:\\s*(?P\u003ctransaction_id\u003e\\d+)\\.\\s*Fee charged:\\s*GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s*TAX charged:\\s*GHS\\s*[0-9.,]+\\.?$",
     "fields": {
       "amount": {
         "kind": "amount"
-      },
-      "available_balance": {
-        "kind": "balance",
-        "optional": true,
-        "note": "Available balance; primary balance is Current Balance"
       },
       "balance": {
         "kind": "balance"
@@ -1205,10 +1198,6 @@
       },
       "reference": {
         "kind": "reference"
-      },
-      "tax": {
-        "kind": "fee",
-        "note": "Tax charged"
       },
       "transaction_id": {
         "kind": "reference",
@@ -1604,7 +1593,7 @@
   "a280e9961d1e40b0158070920b2beb2839e746f879842163ea990109d48b174b": {
     "fingerprint": "a280e9961d1e40b0158070920b2beb2839e746f879842163ea990109d48b174b",
     "sender": "MobileMoney",
-    "pattern": "^Payment made for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\s+Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s*\\.\\s*Available Balance: GHS\\s*[0-9.,]+\\.\\s*Reference: (?P\u003creference\u003e\\d+)\\.\\s*Transaction ID: \\d+\\.\\s*Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s*Tax charged: (?P\u003ctax\u003e[0-9.,]+)\\.\\s*Download the .+? for a Faster \u0026 .+?\\.\\s*Click here: https://bit\\.ly/downloadMyMoMo$",
+    "pattern": "^Payment\\s+made\\s+for\\s+GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+to\\s+(?P\u003ccounterparty\u003e.+?)\\s+Current\\s+Balance:\\s+GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s*\\.\\s+Available\\s+Balance:\\s+GHS\\s*[0-9.,]+\\s*\\.\\s+Reference:\\s+(?P\u003creference\u003e\\S+)\\s*\\.\\s+Transaction\\s+ID:\\s+(?P\u003ctransaction_id\u003e\\d+)\\s*\\.\\s+Fee\\s+charged:\\s+GHS(?P\u003cfee\u003e[0-9.,]+)\\s+Tax\\s+charged:\\s+(?P\u003ctax\u003e[0-9.,]+)\\s*\\.\\s+Download\\s+the\\s+MoMo\\s+App\\s+for\\s+a\\s+Faster\\s+\u0026\\s+Easier\\s+Experience\\s*\\.\\s+Click\\s+here:\\s+https://bit\\.ly/downloadMyMoMo",
     "fields": {
       "amount": {
         "kind": "amount"
@@ -1623,7 +1612,11 @@
       },
       "tax": {
         "kind": "other",
-        "note": "tax amount"
+        "note": "Tax amount"
+      },
+      "transaction_id": {
+        "kind": "other",
+        "note": "Transaction ID number"
       }
     },
     "direction": "debit",
@@ -1845,7 +1838,7 @@
   "b3bac8ffa07af3411111c94a9cfd925aaef18cac0d8c8b98089dec50ef50bad1": {
     "fingerprint": "b3bac8ffa07af3411111c94a9cfd925aaef18cac0d8c8b98089dec50ef50bad1",
     "sender": "MobileMoney",
-    "pattern": "^Your payment of GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?) has been completed at (?P\u003cdate\u003e\\d{4}-\\d{2}-\\d{2})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2})\\. Your new balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\. Fee was GHS\\s*(?P\u003cfee\u003e[0-9.,]+) Tax was GHS\\s*-\\. Reference: (?P\u003creference\u003e.+?),(?P\u003cmsisdn\u003e\\d+),.+",
+    "pattern": "^Your payment of GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?) has been completed at (?P\u003cdate\u003e\\d{4}-\\d{2}-\\d{2}) (?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2})\\. Your new balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\. Fee was GHS\\s*(?P\u003cfee\u003e[0-9.,]+) Tax was GHS\\s*-\\. Reference: (?P\u003creference\u003e.+?)\\. Financial Transaction Id: .+?\\. External Transaction Id: .+?\\.Download the .+? for a Faster \u0026 .+? Experience Click here: https://mtnmymomo\\.onelink\\.me/[A-Za-z0-9]+/[A-Za-z0-9]+",
     "fields": {
       "amount": {
         "kind": "amount"
@@ -1861,9 +1854,6 @@
       },
       "fee": {
         "kind": "fee"
-      },
-      "msisdn": {
-        "kind": "msisdn"
       },
       "reference": {
         "kind": "reference"
@@ -1926,13 +1916,16 @@
   "bb41022c6f1126498641981c18fc8874ddd82bf33a4e45bde18f22b0e112e439": {
     "fingerprint": "bb41022c6f1126498641981c18fc8874ddd82bf33a4e45bde18f22b0e112e439",
     "sender": "ECOBANK",
-    "pattern": "^GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+Debited from ac \\*{3}(?P\u003cnum\u003e\\d+)\\s+REF:(?P\u003cref1\u003e[A-Za-z0-9]+)\\s+CHARGE REF:(?P\u003cref2\u003e[A-Za-z0-9]+)\\s+MTN_MOBILE_MONEY\\s+MOBILE NO\\s+(?P\u003cmsisdn\u003e\\d+)\\s+on\\s+(?P\u003cdate\u003e\\d{2}-[A-Z]{3}-\\d{2})\\.\\s+Your Available Balance is GHS\\s+(?P\u003cbalance\u003e[0-9.,]+)\\.\\s+Keep your Password \u0026 PIN confidential\\.",
+    "pattern": "^GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s*Debited from ac \\*\\*\\*(?P\u003cnum\u003e\\d+)\\s*REF:(?P\u003creference\u003e\\S+)\\s+(?P\u003ccounterparty\u003e.+?)\\s+(?:ON\\s+)?REF:\\S+\\s+MTN_MOBILE_MONEY\\s+(?:MOBILE\\s+)?NO\\s+(?P\u003cmsisdn\u003e\\d+)\\s+on\\s+(?P\u003cdate\u003e\\d{2}-[A-Z]{3}-\\d{2})\\.\\s+(?:Your\\s+)?Available\\s+Balance\\s+is\\s+GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.\\s+Keep your Password \u0026 PIN confidential\\.",
     "fields": {
       "amount": {
         "kind": "amount"
       },
       "balance": {
         "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
       },
       "date": {
         "kind": "date"
@@ -1944,12 +1937,8 @@
         "kind": "other",
         "note": "last 4 digits of account"
       },
-      "ref1": {
+      "reference": {
         "kind": "reference"
-      },
-      "ref2": {
-        "kind": "reference",
-        "optional": true
       }
     },
     "direction": "debit",
@@ -2010,16 +1999,30 @@
   "c7445dab6ae4db816460a1a93551db7406526e6e84c69728924384d6656951fd": {
     "fingerprint": "c7445dab6ae4db816460a1a93551db7406526e6e84c69728924384d6656951fd",
     "sender": "Fidelity",
-    "pattern": "^Debit Alert,\\s*Amount:\\s*GHS\\s*(?P\u003camount\u003e[0-9.,]+),\\s*Acct Num:\\s*(?P\u003creference\u003e[0-9x]+),\\s*Date:\\s*(?P\u003cdate\u003e\\d{2}-\\d{2}-\\d{4})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2}),\\s*Narration:\\s*(?P\u003cnarration\u003e.+?),\\s*Current bal:GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.?$",
+    "pattern": "^(?P\u003ckind\u003eDebit|Credit) Alert,\\s*Amount:\\s*GHS\\s*-?(?P\u003camount\u003e[0-9.,]+),\\s*Acct Num:\\s*(?P\u003caccount\u003e\\S+),\\s*Date:\\s*(?P\u003cdate\u003e\\d{2}-\\d{2}-\\d{4})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2}),\\s*Narration:\\s*(?P\u003cnarration\u003e.+?)\\s*-\\s*(?P\u003cmsisdn\u003e\\d+)\\s*-\\s*(?P\u003ccounterparty\u003e.+?)\\s*-\\s*(?P\u003creference\u003e\\d+),\\s*Current bal:\\s*GHS\\s*(?P\u003cbalance\u003e-?[0-9.,]+)\\.?",
     "fields": {
+      "account": {
+        "kind": "other",
+        "note": "masked account number"
+      },
       "amount": {
         "kind": "amount"
       },
       "balance": {
         "kind": "balance"
       },
+      "counterparty": {
+        "kind": "counterparty"
+      },
       "date": {
         "kind": "date"
+      },
+      "kind": {
+        "kind": "other",
+        "note": "Debit or Credit alert type"
+      },
+      "msisdn": {
+        "kind": "msisdn"
       },
       "narration": {
         "kind": "other"
@@ -2648,7 +2651,7 @@
   "f368bedf0fd65934743ba6ab32cf7f4a1ab20df81ee31a7e07724b0b93da07cb": {
     "fingerprint": "f368bedf0fd65934743ba6ab32cf7f4a1ab20df81ee31a7e07724b0b93da07cb",
     "sender": "Fidelity",
-    "pattern": "^Debit Alert,\\s+Amount: GHS\\s*(?P\u003camount\u003e[0-9.,]+),\\s+Acct Num: (?P\u003creference\u003e[0-9x]+),\\s+Date: (?P\u003cdate\u003e\\d{2}-\\d{2}-\\d{4})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2}),\\s+Narration: (?P\u003ccounterparty\u003e.+?),\\s+Current bal:GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.",
+    "pattern": "^Debit Alert,\\s*Amount:\\s*GHS\\s*(?P\u003camount\u003e[0-9.,]+),\\s*Acct Num:\\s*(?P\u003creference\u003e[0-9xX*]+),\\s*Date:\\s*(?P\u003cdate\u003e\\d{2}-\\d{2}-\\d{4})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2}),\\s*Narration:\\s*(?P\u003ccounterparty\u003e.+?),\\s*Current bal:\\s*GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.?\\s*$",
     "fields": {
       "amount": {
         "kind": "amount"
@@ -2657,13 +2660,15 @@
         "kind": "balance"
       },
       "counterparty": {
-        "kind": "counterparty"
+        "kind": "counterparty",
+        "note": "narration"
       },
       "date": {
         "kind": "date"
       },
       "reference": {
-        "kind": "reference"
+        "kind": "reference",
+        "note": "masked account number"
       },
       "time": {
         "kind": "time"
