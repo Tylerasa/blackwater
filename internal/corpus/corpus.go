@@ -1,9 +1,11 @@
-// Package corpus streams SMS records from a dump. Three input shapes are
+// Package corpus streams SMS records from a dump. Four input shapes are
 // supported and auto-detected:
 //   - a single XML file (SMS Backup & Restore export, Android community standard)
 //   - a single plain-text file (3-line-block export produced by some MoMo tools)
 //   - a directory of JSON files, one message per file, as written by the
 //     iOS Share Extension into iCloud Drive
+//   - the macOS Messages database (~/Library/Messages/chat.db), which
+//     holds every SMS the iPhone forwards to the Mac (messages.go)
 //
 // Design notes:
 //   - Streaming, not slicing. Real dumps reach hundreds of MB; loading the
@@ -15,6 +17,7 @@ package corpus
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
@@ -40,16 +43,23 @@ const (
 	FormatXML
 	FormatText
 	FormatJSONDir
+	FormatMessagesDB // macOS Messages chat.db (see messages.go)
 )
 
 // DefaultAllowlist is a set of sender IDs known to carry MoMo / bank
 // notifications in Ghana. Case-insensitive match. Extend as needed.
+//
+// Plain "MTN" is left out on purpose: it sends airtime, data and promo
+// notices, while MoMo money moves come from "MobileMoney". Including it
+// would count a bundle bought with MoMo twice. Pass --allowlist to add it.
 var DefaultAllowlist = []string{
-	"MobileMoney", "MTN", "MTN MoMo", "MoMo",
+	"MobileMoney", "MTN MoMo", "MoMo",
 	"TelecelCash", "Telecel", "VodafoneCash", "Vodafone",
 	"GCB", "GCBBank",
-	"Absa",
+	"Absa", "Absa Bank",
 	"Ecobank",
+	"GTBank",
+	"CalBank",
 	"Fidelity", "FidelityBank",
 	"Stanbic", "StanbicBank",
 	"ATMoney", "AirtelTigo",
@@ -127,6 +137,9 @@ func Open(path string, allowlist []string) (*Iterator, Format, error) {
 		return newXMLIterator(f, allow), FormatXML, nil
 	case FormatText:
 		return newTextIterator(f, allow), FormatText, nil
+	case FormatMessagesDB:
+		f.Close()
+		return newMessagesDBIterator(path, allow)
 	default:
 		f.Close()
 		return nil, FormatUnknown, fmt.Errorf("corpus: could not detect format for %s", path)
@@ -134,6 +147,9 @@ func Open(path string, allowlist []string) (*Iterator, Format, error) {
 }
 
 func sniff(head []byte) Format {
+	if bytes.HasPrefix(head, sqliteHeader) {
+		return FormatMessagesDB
+	}
 	for _, b := range head {
 		switch b {
 		case ' ', '\t', '\r', '\n':

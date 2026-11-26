@@ -203,8 +203,8 @@ On phone:
    "Queued on your Mac" means no template can read that message yet;
    it is kept in the DB and added once you run
    `ledger generate --db ~/ledger.db` then
-   `ledger ingest --pending --db ~/ledger.db`. Restart `ledger serve`
-   afterwards so it loads the new templates.
+   `ledger ingest --pending --db ~/ledger.db`. A running `ledger serve`
+   picks up the new templates within a minute, on its own.
 
 On Mac, the `ledger serve` log should show:
 ```

@@ -261,7 +261,7 @@ func dayStart(t time.Time, loc *time.Location) time.Time {
 func accountOf(sender string) (id, name string) {
 	id = strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(sender), " ", ""))
 	switch id {
-	case "MOBILEMONEY", "MTN", "MTNMOMO", "MOMO":
+	case "MOBILEMONEY", "MTNMOMO", "MOMO":
 		return "MTNMOMO", "MTN MoMo"
 	case "TELECELCASH", "TELECEL", "VODAFONECASH", "VODAFONE":
 		return "TELECELCASH", "Telecel Cash"
@@ -275,8 +275,12 @@ func accountOf(sender string) (id, name string) {
 		return "FIDELITY", "Fidelity Bank"
 	case "STANBIC", "STANBICBANK":
 		return "STANBIC", "Stanbic Bank"
-	case "ABSA":
-		return id, "Absa"
+	case "ABSA", "ABSABANK":
+		return "ABSA", "Absa"
+	case "GTBANK":
+		return id, "GTBank"
+	case "CALBANK":
+		return id, "CalBank"
 	}
 	return id, strings.TrimSpace(sender)
 }

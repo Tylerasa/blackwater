@@ -25,7 +25,7 @@ func TestBuild(t *testing.T) {
 		tx("2026-10-01T09:00:00Z", "MobileMoney", spec.DirectionCredit, 10_000, 0, 40_000, "JOHN DOE"),
 		tx("2026-11-20T08:00:00Z", "ECOBANK", spec.DirectionCredit, 500_000, 0, 600_000, "ACME LTD"),
 		// Two spellings of the same MoMo account.
-		tx("2026-11-24T12:00:00Z", "MTN", spec.DirectionDebit, 5_000, 38, 34_962, "CORNER SHOP"),
+		tx("2026-11-24T12:00:00Z", "MTN MoMo", spec.DirectionDebit, 5_000, 38, 34_962, "CORNER SHOP"),
 		// A message without a stated balance must not wipe the known one.
 		tx("2026-11-25T12:00:00Z", "MobileMoney", spec.DirectionFee, 100, 0, 0, ""),
 		tx("2026-11-26T11:27:13Z", "MobileMoney", spec.DirectionDebit, 5_000, 38, 29_924, "JANE DOE"),
@@ -39,7 +39,7 @@ func TestBuild(t *testing.T) {
 		t.Fatalf("accounts: %+v", s.Accounts)
 	}
 	if s.Accounts[1].Count != 4 {
-		t.Errorf("MobileMoney and MTN should be one account with 4 transactions, got %d", s.Accounts[1].Count)
+		t.Errorf("MobileMoney and MTN MoMo should be one account with 4 transactions, got %d", s.Accounts[1].Count)
 	}
 
 	if len(s.Days) != 10 || s.Days[0].Date != "2026-11-17" || s.Days[9].Date != "2026-11-26" {

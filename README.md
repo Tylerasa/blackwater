@@ -66,13 +66,22 @@ ledger sum --db ledger.db --since 2025-02-01 --until 2025-02-28
 ledger serve --db ledger.db --addr :9090
 # reachable from iOS as http://<hostname>.local:9090 (mDNS)
 
+# iPhone users with Text Message Forwarding: read the SMS the Mac already
+# has — the whole history now, then new ones every minute
+ledger serve --db ledger.db --messages ~/Library/Messages/chat.db
+
+# after a fingerprint-rule change, re-file cached specs under the new keys
+ledger rekey --input ~/Library/Messages/chat.db
+
 # override the sender allowlist
 ledger analyse --input dump.xml --allowlist MobileMoney,Ecobank
 ```
 
-Both commands auto-detect the input format:
+Every `--input` auto-detects its format:
 - **SMS Backup & Restore XML** — `<smses><sms address=... body=... /></smses>`
 - **Plain-text 3-line-block** — date line / sender / body / blank
+- **macOS Messages database** — `~/Library/Messages/chat.db`
+- **A folder of JSON files** — `{"sender", "body", "capturedAt"}` per file
 
 The `analyse` command is the diagnostic view. It groups messages by
 fingerprint, sorts by frequency, shows whether each has a cached Spec, and
@@ -146,6 +155,15 @@ Open it, Backup → include SMS only, choose "Backup to local device", copy
 the resulting XML file off the phone (USB or cloud). Feed it to `ledger
 analyse --input <file>`.
 
+**iPhone + Mac** — turn on Settings → Messages → Text Message Forwarding
+for your Mac. Every SMS then also lands in `~/Library/Messages/chat.db`,
+which `ledger` reads directly (`--input ~/Library/Messages/chat.db`, or
+`serve --messages` to keep up with new ones). Only received SMS from the
+sender allowlist are selected, in SQL, so personal conversations are never
+read. macOS protects that folder: give the app you run `ledger` from
+(Terminal, Zed, …) Full Disk Access in System Settings → Privacy &
+Security, then restart it.
+
 **Plain-text exports** from other backup tools also work — the CLI
 auto-detects them.
 
@@ -179,10 +197,10 @@ over/under-masking:
   hurt determinism (same template still collides) but makes skeletons
   chattier. Fixable with a template-word allowlist if it becomes
   annoying.
-- **Single-letter reference codes (`Reference: Q` vs `Reference: W`) cause
-  over-splitting.** Two messages that differ only by that letter fingerprint
-  differently. Punted to a later pass — accept slightly more templates in
-  the cache for now.
+- **Free-text references are masked only up to 40 characters.**
+  `Reference: Q.` and `Reference: rent.` share a fingerprint (`<TEXT>`),
+  but a longer structured reference keeps its own shape, so it still gets
+  its own template.
 - **Business names in Titlecase (e.g. `Ecobank Ghana`) get masked as
   `<NAME>`.** Same reasoning as above; the rule spec asked for Title-case
   pair masking, and disambiguating merchant vs. human names is out of
@@ -202,7 +220,10 @@ and recent transactions. Drag across the chart to see any day. A "Daily
 table" under the transactions lists the same numbers.
 
 The page refreshes every 20 seconds, so a message shared from the phone
-shows up on its own. Use the **…** menu → **Show sample data** to see it
+— or picked up from the Mac's Messages database with `serve --messages` —
+shows up on its own. `serve` also reloads `templates.json` when it changes
+and retries the pending queue, so a `ledger generate` run takes effect
+without a restart. Use the **…** menu → **Show sample data** to see it
 with made-up history. Numbers come from `GET /api/summary` (JSON; add
 `?demo=1` for sample data). If the server runs with a token, the API
 needs it too: choose **Set access token** in the menu, or open the page

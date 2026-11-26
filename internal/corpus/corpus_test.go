@@ -33,7 +33,7 @@ func TestOpenXML(t *testing.T) {
 <smses>
   <sms address="MobileMoney" body="Payment for GHS3.00 to MTN" date="1"/>
   <sms address="RandomSpam" body="unrelated" date="2"/>
-  <sms address="MTN" body="another" date="3"/>
+  <sms address="Ecobank" body="another" date="3"/>
 </smses>`
 	p := writeTemp(t, "dump.xml", xmlDump)
 	it, format, err := Open(p, nil)
@@ -57,7 +57,7 @@ func TestOpenXML(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("expected 2 allowlisted records, got %d: %+v", len(got), got)
 	}
-	if got[0].Sender != "MobileMoney" || got[1].Sender != "MTN" {
+	if got[0].Sender != "MobileMoney" || got[1].Sender != "Ecobank" {
 		t.Errorf("unexpected senders: %+v", got)
 	}
 }

@@ -152,6 +152,8 @@ func formatName(f corpus.Format) string {
 		return "text"
 	case corpus.FormatJSONDir:
 		return "json-dir"
+	case corpus.FormatMessagesDB:
+		return "macos-messages"
 	default:
 		return "unknown"
 	}

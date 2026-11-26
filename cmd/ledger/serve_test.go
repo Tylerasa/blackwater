@@ -3,14 +3,17 @@ package main
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/Tylerasa/blackwater/internal/fingerprint"
 	"github.com/Tylerasa/blackwater/internal/normalize"
 	"github.com/Tylerasa/blackwater/internal/report"
 	"github.com/Tylerasa/blackwater/internal/spec"
@@ -201,5 +204,69 @@ func TestSummaryNeedsTokenButPageDoesNot(t *testing.T) {
 	}
 	if rec := get(t, h.dashboard, "/elsewhere", nil); rec.Code != http.StatusNotFound {
 		t.Errorf("unknown path: got %d, want 404", rec.Code)
+	}
+}
+
+func TestWatchPicksUpMessagesAndNewTemplates(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	const body = "Payment for GHS 3.00 to JOHN DOE. Transaction Id: 50000000001."
+
+	// A minimal Messages database holding one MoMo SMS (older macOS
+	// versions keep the text in the plain `text` column).
+	chat := filepath.Join(dir, "chat.db")
+	cdb, err := sql.Open("sqlite", chat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`CREATE TABLE handle (ROWID INTEGER PRIMARY KEY, id TEXT)`,
+		`CREATE TABLE message (ROWID INTEGER PRIMARY KEY, text TEXT, attributedBody BLOB,
+		  handle_id INTEGER, date INTEGER, is_from_me INTEGER, service TEXT)`,
+		`INSERT INTO handle VALUES (1, 'MobileMoney')`,
+		`INSERT INTO message (text, handle_id, date, is_from_me, service) VALUES ('` + body + `', 1, 786000000000000000, 0, 'SMS')`,
+	} {
+		if _, err := cdb.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cdb.Close()
+
+	h := newTestHandler(t, "")
+	h.specsPath = filepath.Join(dir, "templates.json")
+
+	after, err := h.pollMessages(ctx, chat, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := h.db.PendingCount(ctx); n != 1 || after == 0 {
+		t.Fatalf("with no template the SMS should wait in the queue: pending %d, after %d", n, after)
+	}
+	if again, _ := h.pollMessages(ctx, chat, after); again != after {
+		t.Errorf("a second pass with nothing new should keep the mark: %d -> %d", after, again)
+	}
+
+	fp, _ := fingerprint.Fingerprint("MobileMoney", body)
+	specs := spec.NewStore()
+	specs.Put(spec.Spec{
+		Fingerprint: fp, Sender: "MobileMoney", Direction: spec.DirectionDebit, Version: 1,
+		Pattern: `^Payment for GHS (?P<amount>[0-9.]+) to (?P<counterparty>.+?)\. Transaction Id: (?P<reference>\d+)\.$`,
+		Fields: map[string]spec.Field{
+			"amount": {Kind: spec.KindAmount}, "counterparty": {Kind: spec.KindCounterparty}, "reference": {Kind: spec.KindReference},
+		},
+	})
+	if err := specs.Save(h.specsPath); err != nil {
+		t.Fatal(err)
+	}
+	h.reloadSpecs(ctx)
+
+	if h.specs().Len() != 1 {
+		t.Errorf("templates should be reloaded, have %d", h.specs().Len())
+	}
+	if n, _ := h.db.Count(ctx); n != 1 {
+		t.Errorf("the queued SMS should be stored once its template exists, transactions = %d", n)
+	}
+	if n, _ := h.db.PendingCount(ctx); n != 0 {
+		t.Errorf("pending should be empty, got %d", n)
 	}
 }

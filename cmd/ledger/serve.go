@@ -11,11 +11,14 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
+	"github.com/Tylerasa/blackwater/internal/corpus"
 	"github.com/Tylerasa/blackwater/internal/pipeline"
 	"github.com/Tylerasa/blackwater/internal/report"
 	"github.com/Tylerasa/blackwater/internal/spec"
@@ -29,6 +32,7 @@ func newServeCmd() *cobra.Command {
 		dbPath    string
 		templates string
 		tokenFlag string
+		messages  string
 	)
 	cmd := &cobra.Command{
 		Use:   "serve",
@@ -43,13 +47,22 @@ resolves from the phone on the same Wi-Fi. Ctrl-C to stop.
 
 Optional bearer token via --token or LEDGER_INGEST_TOKEN env — when set,
 requests without a matching Authorization: Bearer <token> header are
-rejected. Skip it and any device on your LAN can push to the ledger.`,
+rejected. Skip it and any device on your LAN can push to the ledger.
+
+--messages ~/Library/Messages/chat.db reads the SMS your iPhone forwards to
+the Mac: the whole history at startup, then anything new every minute, so
+nothing has to be shared by hand. It needs Full Disk Access for the app
+running ledger.
+
+serve also reloads the templates cache when the file changes (e.g. after
+` + "`ledger generate`" + `) and retries the pending queue against it.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runServe(cmd.Context(), cmd.OutOrStdout(), serveOpts{
 				addr:      addr,
 				dbPath:    dbPath,
 				templates: templates,
 				token:     resolveToken(tokenFlag),
+				messages:  expandHome(messages),
 			})
 		},
 	}
@@ -57,6 +70,7 @@ rejected. Skip it and any device on your LAN can push to the ledger.`,
 	cmd.Flags().StringVar(&dbPath, "db", "", "path to SQLite ledger DB (will be created)")
 	cmd.Flags().StringVar(&templates, "templates", "templates/templates.json", "path to templates cache")
 	cmd.Flags().StringVar(&tokenFlag, "token", "", "shared bearer token (or set LEDGER_INGEST_TOKEN)")
+	cmd.Flags().StringVar(&messages, "messages", "", "also read SMS from the Mac's Messages database, e.g. ~/Library/Messages/chat.db")
 	_ = cmd.MarkFlagRequired("db")
 	return cmd
 }
@@ -66,6 +80,7 @@ type serveOpts struct {
 	dbPath    string
 	templates string
 	token     string
+	messages  string
 }
 
 func resolveToken(flag string) string {
@@ -94,6 +109,7 @@ func runServe(ctx context.Context, w io.Writer, o serveOpts) error {
 
 	h := &ingestHandler{
 		specStore: specStore,
+		specsPath: o.templates,
 		db:        db,
 		token:     o.token,
 		log:       log.New(w, "serve ", log.LstdFlags),
@@ -116,6 +132,13 @@ func runServe(ctx context.Context, w io.Writer, o serveOpts) error {
 		o.addr, o.dbPath, specStore.Len(), tokenState(o.token))
 	fmt.Fprintf(w, "reachable from iOS via http://%s%s (mDNS)\n", macHostname(), o.addr)
 	fmt.Fprintf(w, "dashboard: open that address in Safari or the BlackWater app\n")
+
+	watchCtx, stopWatch := context.WithCancel(ctx)
+	defer stopWatch()
+	if o.messages != "" {
+		fmt.Fprintf(w, "reading SMS from %s (history now, then every minute)\n", o.messages)
+	}
+	go h.watch(watchCtx, o.messages, time.Minute)
 
 	// graceful shutdown on Ctrl-C / SIGTERM
 	shutdown := make(chan os.Signal, 1)
@@ -160,7 +183,9 @@ func macHostname() string {
 // ---- handlers ----
 
 type ingestHandler struct {
+	mu        sync.RWMutex // guards specStore, which watch can swap
 	specStore *spec.Store
+	specsPath string // templates file to reload on change; "" disables
 	db        *store.Store
 	token     string
 	log       *log.Logger
@@ -195,7 +220,7 @@ func (h *ingestHandler) health(w http.ResponseWriter, r *http.Request) {
 	count, _ := h.db.Count(r.Context())
 	writeJSON(w, http.StatusOK, healthResponse{
 		Status:       "ok",
-		Specs:        h.specStore.Len(),
+		Specs:        h.specs().Len(),
 		Transactions: count,
 	})
 }
@@ -218,7 +243,7 @@ func (h *ingestHandler) ingest(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, ingestResponse{Error: "sender and body required"})
 		return
 	}
-	res := pipeline.IngestOne(r.Context(), h.specStore, h.db, req.Sender, req.Body, req.CapturedAt)
+	res := pipeline.IngestOne(r.Context(), h.specs(), h.db, req.Sender, req.Body, req.CapturedAt)
 	// Log the skeleton (PII-free by design), never the raw body.
 	h.log.Printf("%s fp=%s sender=%s", res.Outcome, safePrefix(res.Fingerprint, 10), req.Sender)
 
@@ -327,4 +352,132 @@ func safePrefix(s string, n int) string {
 		return s
 	}
 	return s[:n]
+}
+
+// ---- background work: Messages database + template reloads ----
+
+func (h *ingestHandler) specs() *spec.Store {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.specStore
+}
+
+// watch runs until ctx ends. Every interval it reloads the templates cache
+// if the file changed (retrying the pending queue against it), and, when
+// messagesPath is set, ingests SMS that arrived in the Messages database
+// since the last pass. The first pass reads the whole history; repeats are
+// harmless because ingest skips messages it already has.
+func (h *ingestHandler) watch(ctx context.Context, messagesPath string, every time.Duration) {
+	specsMod := modTime(h.specsPath)
+	var after int64
+	var lastErr string
+	for {
+		if mod := modTime(h.specsPath); !mod.Equal(specsMod) {
+			specsMod = mod
+			h.reloadSpecs(ctx)
+		}
+		if messagesPath != "" {
+			next, err := h.pollMessages(ctx, messagesPath, after)
+			if err != nil {
+				if err.Error() != lastErr { // log a persistent problem once
+					h.log.Printf("messages: %v", err)
+				}
+				lastErr = err.Error()
+			} else {
+				after, lastErr = next, ""
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(every):
+		}
+	}
+}
+
+// pollMessages ingests SMS with a ROWID above after and returns the new
+// high-water mark.
+func (h *ingestHandler) pollMessages(ctx context.Context, path string, after int64) (int64, error) {
+	recs, last, err := corpus.ReadMessagesAfter(path, nil, after)
+	if err != nil {
+		return after, err
+	}
+	var t tally
+	for _, r := range recs {
+		res := pipeline.IngestOne(ctx, h.specs(), h.db, r.Sender, r.Body, r.Date)
+		if res.Outcome == pipeline.OutcomeStoreFailed {
+			return after, res.Err
+		}
+		t.add(res.Outcome)
+	}
+	if len(recs) > 0 {
+		h.log.Printf("messages: %d SMS read — %s", len(recs), t)
+	}
+	return last, nil
+}
+
+// reloadSpecs swaps in the templates file and retries the pending queue,
+// so specs written by `ledger generate` apply without a restart.
+func (h *ingestHandler) reloadSpecs(ctx context.Context) {
+	s, err := spec.Load(h.specsPath)
+	if err != nil {
+		h.log.Printf("templates: reload failed, keeping the old ones: %v", err)
+		return
+	}
+	h.mu.Lock()
+	h.specStore = s
+	h.mu.Unlock()
+	pending, err := h.db.Pending(ctx)
+	if err != nil {
+		h.log.Printf("templates: reloaded %d, but reading the pending queue failed: %v", s.Len(), err)
+		return
+	}
+	var t tally
+	for _, p := range pending {
+		t.add(pipeline.IngestOne(ctx, s, h.db, p.Sender, p.Body, p.CapturedAt).Outcome)
+	}
+	h.log.Printf("templates: reloaded %d; retried %d pending — %s", s.Len(), len(pending), t)
+}
+
+// tally counts ingest outcomes for a log line.
+type tally struct{ stored, already, ignored, waiting int }
+
+func (t *tally) add(o pipeline.Outcome) {
+	switch o {
+	case pipeline.OutcomeInserted:
+		t.stored++
+	case pipeline.OutcomeDuplicate:
+		t.already++
+	case pipeline.OutcomeIgnored:
+		t.ignored++
+	default:
+		t.waiting++
+	}
+}
+
+func (t tally) String() string {
+	return fmt.Sprintf("%d stored, %d already stored, %d not transactions, %d waiting for a template",
+		t.stored, t.already, t.ignored, t.waiting)
+}
+
+func modTime(path string) time.Time {
+	if path == "" {
+		return time.Time{}
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return time.Time{}
+	}
+	return info.ModTime()
+}
+
+// expandHome turns a leading ~/ into the home directory, for
+// --messages=~/... where the shell doesn't expand it.
+func expandHome(p string) string {
+	if strings.HasPrefix(p, "~/") {
+		if home, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(home, p[2:])
+		}
+	}
+	return p
 }
