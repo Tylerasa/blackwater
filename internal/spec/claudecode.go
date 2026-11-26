@@ -73,8 +73,10 @@ func (c *ClaudeCodeClient) Complete(ctx context.Context, systemPrompt, userMessa
 	cmd.Dir = os.TempDir()
 	// ledger loads .env into its own environment. An inherited
 	// ANTHROPIC_API_KEY would make Claude Code bill that key instead of
-	// the logged-in plan.
-	cmd.Env = withoutEnv(os.Environ(), "ANTHROPIC_API_KEY")
+	// the logged-in plan. Thinking is off, as on the API path: Claude Code
+	// otherwise turns it on, which made each spec ~7x slower (12s vs 1.7s)
+	// for no gain the validation loop doesn't already give.
+	cmd.Env = append(withoutEnv(os.Environ(), "ANTHROPIC_API_KEY"), "MAX_THINKING_TOKENS=0")
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr

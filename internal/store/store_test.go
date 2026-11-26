@@ -29,6 +29,9 @@ func TestMessageHashStable(t *testing.T) {
 	if h1 == h3 {
 		t.Errorf("different sender must hash differently")
 	}
+	if MessageHash("ECOBANK", "hello world\n") != MessageHash("Ecobank", "hello world") {
+		t.Errorf("sender case and surrounding whitespace must not change the hash")
+	}
 	if len(h1) != 64 {
 		t.Errorf("expected 64-char sha256 hex, got %d", len(h1))
 	}

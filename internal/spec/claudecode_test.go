@@ -25,6 +25,7 @@ func fakeClaude(t *testing.T, stdout string, exitCode int) (bin, dir string) {
 for a in "$@"; do printf '%s\0' "$a"; done > "` + dir + `/args"
 cat > "` + dir + `/stdin"
 printf '%s' "${ANTHROPIC_API_KEY-unset}" > "` + dir + `/apikey"
+printf '%s' "${MAX_THINKING_TOKENS-unset}" > "` + dir + `/thinking"
 echo "something went wrong" >&2
 cat "` + out + `"
 exit ` + string(rune('0'+exitCode)) + `
@@ -89,6 +90,9 @@ func TestClaudeCodeClientGeneratesSpec(t *testing.T) {
 	key, _ := os.ReadFile(filepath.Join(dir, "apikey"))
 	if string(key) != "unset" {
 		t.Errorf("ANTHROPIC_API_KEY reached claude (%q); it would bill the key instead of the plan", key)
+	}
+	if thinking, _ := os.ReadFile(filepath.Join(dir, "thinking")); string(thinking) != "0" {
+		t.Errorf("thinking should be off (MAX_THINKING_TOKENS=0), got %q", thinking)
 	}
 }
 

@@ -153,6 +153,9 @@ func parsePesewas(s string) (int64, error) {
 		s = strings.TrimPrefix(s, prefix)
 	}
 	s = strings.TrimSpace(s)
+	// A capture like `[0-9.,]+` can swallow the sentence's closing
+	// punctuation: "Balance: GHS 80.3." gives "80.3.".
+	s = strings.TrimRight(s, ".,")
 	s = strings.ReplaceAll(s, ",", "")
 
 	if s == "" {

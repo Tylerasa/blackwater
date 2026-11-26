@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -89,12 +90,14 @@ func (s *Store) migrate(ctx context.Context) error {
 }
 
 // MessageHash is the idempotency key. Two ingests of the same (sender,
-// body) always produce the same hash.
+// body) always produce the same hash. The sender is compared without case
+// and both are trimmed, so one SMS shared from the phone as "Ecobank" and
+// read from the Mac's Messages database as "ECOBANK" is stored once.
 func MessageHash(sender, body string) string {
 	h := sha256.New()
-	h.Write([]byte(sender))
+	h.Write([]byte(strings.ToUpper(strings.TrimSpace(sender))))
 	h.Write([]byte{0})
-	h.Write([]byte(body))
+	h.Write([]byte(strings.TrimSpace(body)))
 	return hex.EncodeToString(h.Sum(nil))
 }
 

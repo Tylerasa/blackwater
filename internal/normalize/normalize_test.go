@@ -26,7 +26,10 @@ func TestParsePesewas(t *testing.T) {
 		{".50", 50, false},      // no integer part
 		{"", 0, true},
 		{"abc", 0, true},
-		{"-5.00", 0, true}, // negatives rejected
+		{"-5.00", 0, true},     // negatives rejected
+		{"80.3.", 8030, false}, // sentence full stop swallowed by the capture
+		{"1,234.56,", 123456, false},
+		{"12.", 1200, false},
 	}
 	for _, c := range cases {
 		got, err := parsePesewas(c.in)
