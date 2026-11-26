@@ -22,6 +22,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	"github.com/Tylerasa/blackwater/internal/normalize"
+	"github.com/Tylerasa/blackwater/internal/spec"
 )
 
 //go:embed schema.sql
@@ -189,6 +190,38 @@ func (s *Store) Count(ctx context.Context) (int, error) {
 	var n int
 	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions`).Scan(&n)
 	return n, err
+}
+
+// Transactions returns every stored transaction, oldest first. Rows
+// without a timestamp come first, with a zero Timestamp.
+func (s *Store) Transactions(ctx context.Context) ([]normalize.Transaction, error) {
+	rows, err := s.db.QueryContext(ctx, `
+SELECT fingerprint, sender, COALESCE(timestamp, ''), direction,
+       amount_pesewas, currency, COALESCE(counterparty, ''), COALESCE(reference, ''),
+       balance_pesewas, fee_pesewas, tax_pesewas
+FROM transactions ORDER BY timestamp, id`)
+	if err != nil {
+		return nil, fmt.Errorf("store: transactions: %w", err)
+	}
+	defer rows.Close()
+	var out []normalize.Transaction
+	for rows.Next() {
+		var tx normalize.Transaction
+		var ts, dir string
+		if err := rows.Scan(&tx.Fingerprint, &tx.Sender, &ts, &dir,
+			&tx.Amount, &tx.Currency, &tx.Counterparty, &tx.Reference,
+			&tx.Balance, &tx.Fee, &tx.Tax); err != nil {
+			return nil, err
+		}
+		tx.Direction = spec.Direction(dir)
+		if ts != "" {
+			if tx.Timestamp, err = time.Parse(time.RFC3339, ts); err != nil {
+				return nil, fmt.Errorf("store: transaction timestamp %q: %w", ts, err)
+			}
+		}
+		out = append(out, tx)
+	}
+	return out, rows.Err()
 }
 
 // PendingMessage is a message waiting in the pending table for a spec

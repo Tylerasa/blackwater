@@ -1,0 +1,104 @@
+package report
+
+import (
+	"testing"
+	"time"
+
+	"github.com/Tylerasa/blackwater/internal/normalize"
+	"github.com/Tylerasa/blackwater/internal/spec"
+)
+
+var accra = time.FixedZone("GMT", 0)
+
+func tx(ts string, sender string, dir spec.Direction, amount, fee, balance int64, who string) normalize.Transaction {
+	t, err := time.Parse(time.RFC3339, ts)
+	if err != nil {
+		panic(err)
+	}
+	return normalize.Transaction{Sender: sender, Timestamp: t, Direction: dir, Amount: amount, Fee: fee, Balance: balance, Counterparty: who}
+}
+
+func TestBuild(t *testing.T) {
+	now := time.Date(2026, 11, 26, 18, 0, 0, 0, accra)
+	txs := []normalize.Transaction{
+		// Before the chart window: sets the opening MoMo balance.
+		tx("2026-10-01T09:00:00Z", "MobileMoney", spec.DirectionCredit, 10_000, 0, 40_000, "JOHN DOE"),
+		tx("2026-11-20T08:00:00Z", "ECOBANK", spec.DirectionCredit, 500_000, 0, 600_000, "ACME LTD"),
+		// Two spellings of the same MoMo account.
+		tx("2026-11-24T12:00:00Z", "MTN", spec.DirectionDebit, 5_000, 38, 34_962, "CORNER SHOP"),
+		// A message without a stated balance must not wipe the known one.
+		tx("2026-11-25T12:00:00Z", "MobileMoney", spec.DirectionFee, 100, 0, 0, ""),
+		tx("2026-11-26T11:27:13Z", "MobileMoney", spec.DirectionDebit, 5_000, 38, 29_924, "JANE DOE"),
+	}
+	s := Build(txs, now, Options{Days: 10})
+
+	if s.Balance == nil || *s.Balance != 600_000+29_924 {
+		t.Fatalf("balance: got %v, want %d", s.Balance, 600_000+29_924)
+	}
+	if len(s.Accounts) != 2 || s.Accounts[0].Name != "Ecobank" || s.Accounts[1].Name != "MTN MoMo" {
+		t.Fatalf("accounts: %+v", s.Accounts)
+	}
+	if s.Accounts[1].Count != 4 {
+		t.Errorf("MobileMoney and MTN should be one account with 4 transactions, got %d", s.Accounts[1].Count)
+	}
+
+	if len(s.Days) != 10 || s.Days[0].Date != "2026-11-17" || s.Days[9].Date != "2026-11-26" {
+		t.Fatalf("days: first %s last %s (len %d)", s.Days[0].Date, s.Days[len(s.Days)-1].Date, len(s.Days))
+	}
+	wantBal := map[string]int64{
+		"2026-11-17": 40_000,           // opening MoMo balance carried in
+		"2026-11-20": 40_000 + 600_000, // Ecobank appears
+		"2026-11-24": 34_962 + 600_000,
+		"2026-11-25": 34_962 + 600_000, // fee row stated no balance
+		"2026-11-26": 29_924 + 600_000,
+	}
+	for _, d := range s.Days {
+		if want, ok := wantBal[d.Date]; ok && (d.Balance == nil || *d.Balance != want) {
+			t.Errorf("%s balance: got %v, want %d", d.Date, d.Balance, want)
+		}
+	}
+	last := s.Days[9]
+	if last.Out != 5_038 || last.In != 0 {
+		t.Errorf("today in/out: got %d/%d, want 0/5038 (fees count as out)", last.In, last.Out)
+	}
+
+	if s.Month.In != 500_000 || s.Month.Out != 5_038+100+5_038 || s.Month.Fees != 38+100+38 || s.Month.Count != 4 {
+		t.Errorf("month: %+v", s.Month)
+	}
+	if s.Change == nil || s.Change.Since != "2026-11-17" || s.Change.Amount != 629_924-40_000 {
+		t.Errorf("change: %+v", s.Change)
+	}
+	if len(s.Recent) != 5 || s.Recent[0].Counterparty != "JANE DOE" || s.Recent[0].Account != "MTN MoMo" {
+		t.Errorf("recent should be newest first: %+v", s.Recent[0])
+	}
+}
+
+func TestBuildEmpty(t *testing.T) {
+	s := Build(nil, time.Date(2026, 11, 26, 0, 0, 0, 0, accra), Options{})
+	if s.Balance != nil || s.Change != nil || len(s.Days) != 40 || s.Days[0].Balance != nil {
+		t.Errorf("empty ledger should have no balance and empty days: %+v", s)
+	}
+	if s.Accounts == nil || s.Recent == nil {
+		t.Error("lists must be empty, not null, so clients can iterate them")
+	}
+}
+
+func TestDemoFillsTheChart(t *testing.T) {
+	now := time.Date(2026, 11, 26, 18, 0, 0, 0, accra)
+	a, b := Demo(now), Demo(now)
+	if len(a) == 0 || len(a) != len(b) || a[len(a)-1].Balance != b[len(b)-1].Balance || !a[len(a)-1].Timestamp.Equal(b[len(b)-1].Timestamp) {
+		t.Fatal("demo data must be non-empty and deterministic")
+	}
+	s := Build(a, now, Options{})
+	if len(s.Accounts) != 2 || s.Balance == nil {
+		t.Fatalf("demo should produce two accounts with balances: %+v", s.Accounts)
+	}
+	for _, d := range s.Days {
+		if d.Balance == nil {
+			t.Fatalf("%s has no balance", d.Date)
+		}
+	}
+	if s.Month.Out == 0 || s.Month.In == 0 {
+		t.Errorf("demo month should have money in and out: %+v", s.Month)
+	}
+}

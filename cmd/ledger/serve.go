@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,11 +11,13 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/Tylerasa/blackwater/internal/pipeline"
+	"github.com/Tylerasa/blackwater/internal/report"
 	"github.com/Tylerasa/blackwater/internal/spec"
 	"github.com/Tylerasa/blackwater/internal/store"
 	"github.com/spf13/cobra"
@@ -98,6 +101,8 @@ func runServe(ctx context.Context, w io.Writer, o serveOpts) error {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", h.health)
 	mux.HandleFunc("/ingest", h.ingest)
+	mux.HandleFunc("/api/summary", h.summary)
+	mux.HandleFunc("/", h.dashboard)
 
 	srv := &http.Server{
 		Addr:              o.addr,
@@ -110,6 +115,7 @@ func runServe(ctx context.Context, w io.Writer, o serveOpts) error {
 	fmt.Fprintf(w, "listening on %s (db=%s, specs=%d, token=%s)\n",
 		o.addr, o.dbPath, specStore.Len(), tokenState(o.token))
 	fmt.Fprintf(w, "reachable from iOS via http://%s%s (mDNS)\n", macHostname(), o.addr)
+	fmt.Fprintf(w, "dashboard: open that address in Safari or the BlackWater app\n")
 
 	// graceful shutdown on Ctrl-C / SIGTERM
 	shutdown := make(chan os.Signal, 1)
@@ -236,6 +242,54 @@ func (h *ingestHandler) ingest(w http.ResponseWriter, r *http.Request) {
 		resp.Direction = string(res.Direction)
 	}
 	writeJSON(w, status, resp)
+}
+
+//go:embed web/index.html
+var dashboardHTML []byte
+
+// dashboard serves the web dashboard. The page holds no data itself; it
+// reads /api/summary, so it is served without the token.
+func (h *ingestHandler) dashboard(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/" && r.URL.Path != "/index.html" {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	_, _ = w.Write(dashboardHTML)
+}
+
+// summary returns the dashboard numbers. ?days=N sets the number of chart
+// bars (7–365, default 40); ?demo=1 returns made-up data instead.
+func (h *ingestHandler) summary(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "GET only", http.StatusMethodNotAllowed)
+		return
+	}
+	if !h.authorized(r) {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	days, _ := strconv.Atoi(r.URL.Query().Get("days"))
+	if days != 0 {
+		days = min(max(days, 7), 365)
+	}
+	opt := report.Options{Days: days}
+	now := time.Now()
+	if r.URL.Query().Get("demo") == "1" {
+		s := report.Build(report.Demo(now), now, opt)
+		s.Sample = true
+		writeJSON(w, http.StatusOK, s)
+		return
+	}
+	txs, err := h.db.Transactions(r.Context())
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	s := report.Build(txs, now, opt)
+	s.Pending, _ = h.db.PendingCount(r.Context())
+	writeJSON(w, http.StatusOK, s)
 }
 
 func (h *ingestHandler) authorized(r *http.Request) bool {

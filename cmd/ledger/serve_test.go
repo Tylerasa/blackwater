@@ -7,8 +7,12 @@ import (
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
+	"github.com/Tylerasa/blackwater/internal/normalize"
+	"github.com/Tylerasa/blackwater/internal/report"
 	"github.com/Tylerasa/blackwater/internal/spec"
 	"github.com/Tylerasa/blackwater/internal/store"
 )
@@ -138,5 +142,64 @@ func TestIngestRejectsNonPost(t *testing.T) {
 	h.ingest(rec, req)
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Errorf("GET on /ingest: got %d, want 405", rec.Code)
+	}
+}
+
+func get(t *testing.T, h http.HandlerFunc, target string, headers map[string]string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, target, nil)
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	rec := httptest.NewRecorder()
+	h(rec, req)
+	return rec
+}
+
+func TestSummaryEndpoint(t *testing.T) {
+	h := newTestHandler(t, "")
+	if _, err := h.db.Insert(context.Background(), store.MessageHash("MobileMoney", "x"), normalize.Transaction{
+		Fingerprint: "fp", Sender: "MobileMoney", Direction: spec.DirectionDebit,
+		Amount: 5_000, Fee: 38, Balance: 33_136, Currency: "GHS", Timestamp: time.Now().Add(-time.Hour),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	rec := get(t, h.summary, "/api/summary?days=14", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status: got %d: %s", rec.Code, rec.Body.String())
+	}
+	var s report.Summary
+	if err := json.Unmarshal(rec.Body.Bytes(), &s); err != nil {
+		t.Fatal(err)
+	}
+	if s.Sample || s.Balance == nil || *s.Balance != 33_136 || len(s.Days) != 14 || len(s.Recent) != 1 {
+		t.Errorf("summary from the DB: sample=%v balance=%v days=%d recent=%d", s.Sample, s.Balance, len(s.Days), len(s.Recent))
+	}
+
+	rec = get(t, h.summary, "/api/summary?demo=1", nil)
+	if err := json.Unmarshal(rec.Body.Bytes(), &s); err != nil {
+		t.Fatal(err)
+	}
+	if !s.Sample || len(s.Accounts) == 0 {
+		t.Errorf("demo=1 should return sample data with accounts: sample=%v accounts=%d", s.Sample, len(s.Accounts))
+	}
+}
+
+func TestSummaryNeedsTokenButPageDoesNot(t *testing.T) {
+	h := newTestHandler(t, "secret")
+	if rec := get(t, h.summary, "/api/summary", nil); rec.Code != http.StatusUnauthorized {
+		t.Errorf("summary without token: got %d, want 401", rec.Code)
+	}
+	if rec := get(t, h.summary, "/api/summary", map[string]string{"Authorization": "Bearer secret"}); rec.Code != http.StatusOK {
+		t.Errorf("summary with token: got %d, want 200", rec.Code)
+	}
+	// The page holds no data, so it loads without the token.
+	rec := get(t, h.dashboard, "/", nil)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "/api/summary") {
+		t.Errorf("dashboard page: got %d", rec.Code)
+	}
+	if rec := get(t, h.dashboard, "/elsewhere", nil); rec.Code != http.StatusNotFound {
+		t.Errorf("unknown path: got %d, want 404", rec.Code)
 	}
 }

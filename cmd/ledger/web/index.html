@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#172718">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BlackWater">
+<title>BlackWater</title>
+<style>
+  :root {
+    --page: #e1e0d7;
+    --panel: #172718;
+    --panel-raised: #24382a;
+    --accent: #78e06e;          /* hero number, badge, pill values */
+    --on-panel: #f1f5ee;
+    --on-panel-muted: #a3b3a0;
+    --bar: #4cad43;             /* end-of-day balance (validated vs --panel) */
+    --spent: #406f20;           /* money out that day (validated pair) */
+    --bar-selected: #e9f4e4;
+    --spent-selected: #9cc394;
+    --pill: #425a45;
+    --badge: #20402a;
+    --down: #f2a88f;
+    --sheet: #fdfdfb;
+    --card: #f4f5ed;
+    --ink: #17211a;
+    --ink-muted: #6b7669;
+    --ink-faint: #8f998d;
+    --money-in: #206123;
+    --tile: #e3efdc;
+    --hairline: #e4e6dc;
+    --radius-card: 16px;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; }
+  body {
+    font-family: var(--font);
+    color: var(--ink);
+    background: linear-gradient(var(--panel) 50%, var(--sheet) 50%);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .app { min-height: 100vh; background: var(--sheet); overflow: hidden; }
+  /* Wider than a phone: show the app as a phone-sized card on the page. */
+  @media (min-width: 520px) {
+    body { background: var(--page); padding: 32px 16px; }
+    .app { max-width: 440px; margin: 0 auto; border-radius: 36px; min-height: 0; box-shadow: 0 30px 60px -30px rgba(23, 39, 24, .45); }
+  }
+
+  /* ---- dark panel ---- */
+  .panel {
+    background: var(--panel);
+    color: var(--on-panel);
+    padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 28px;
+  }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+  .avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: var(--panel-raised); color: var(--accent);
+    display: grid; place-items: center; flex: none;
+  }
+  .title { font-weight: 600; font-size: 16px; flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .sample-tag {
+    font-size: 11px; font-weight: 600; letter-spacing: .02em;
+    background: var(--badge); color: var(--accent); padding: 3px 8px; border-radius: 999px;
+  }
+  .icon-btn {
+    width: 36px; height: 36px; border-radius: 50%; border: 0; flex: none;
+    background: var(--panel-raised); color: var(--on-panel); cursor: pointer;
+    display: grid; place-items: center;
+  }
+  .icon-btn:focus-visible, .chart:focus-visible, .menu button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .eyebrow { margin: 0 0 4px; font-size: 19px; font-weight: 500; }
+  .hero { display: flex; align-items: baseline; gap: 8px; margin: 0; min-height: 58px; }
+  .hero-value { font-size: min(48px, 12.3vw); font-weight: 700; letter-spacing: -.02em; color: var(--accent); line-height: 1.15; white-space: nowrap; }
+  .hero-value.long { font-size: min(40px, 10vw); }
+  .hero-unit { font-size: 22px; font-weight: 600; color: var(--accent); }
+  .hero-empty { font-size: 22px; font-weight: 600; letter-spacing: 0; color: var(--on-panel-muted); }
+
+  /* rolling digits: a changed character slides in, the old one slides out */
+  .roll { display: inline-block; position: relative; overflow: hidden; vertical-align: bottom; }
+  .roll > span { display: inline-block; }
+  .roll > .old { position: absolute; left: 0; top: 0; }
+  .in-up { animation: in-up .28s cubic-bezier(.2,.8,.2,1); }
+  .out-up { animation: out-up .28s cubic-bezier(.2,.8,.2,1) forwards; }
+  .in-down { animation: in-down .28s cubic-bezier(.2,.8,.2,1); }
+  .out-down { animation: out-down .28s cubic-bezier(.2,.8,.2,1) forwards; }
+  @keyframes in-up { from { transform: translateY(75%); opacity: 0; } }
+  @keyframes out-up { to { transform: translateY(-75%); opacity: 0; } }
+  @keyframes in-down { from { transform: translateY(-75%); opacity: 0; } }
+  @keyframes out-down { to { transform: translateY(75%); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .roll * { animation: none !important; } .roll > .old { display: none; } }
+
+  .meta { display: flex; align-items: center; gap: 10px; margin: 8px 0 18px; font-size: 14px; min-height: 26px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: var(--badge); color: var(--accent); font-weight: 600;
+    padding: 4px 9px 4px 6px; border-radius: 7px;
+  }
+  .badge.down { color: var(--down); }
+  .badge svg { flex: none; }
+  .asof { color: var(--on-panel); opacity: .85; }
+
+  .legend { list-style: none; margin: 0 0 14px; padding: 0; font-size: 14px; display: grid; gap: 6px; }
+  .legend li { display: flex; align-items: center; gap: 8px; color: var(--on-panel); }
+  .legend li span { color: var(--on-panel-muted); }
+  .key { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+
+  .chart { position: relative; height: 200px; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; border-radius: 6px; }
+  .chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .tip {
+    position: absolute; top: 0; left: 0; pointer-events: none; white-space: nowrap;
+    background: #0e1a0f; color: var(--on-panel-muted); font-size: 13px; font-weight: 500;
+    padding: 5px 10px; border-radius: 8px; transform: translate(-50%, -100%);
+    opacity: 0; transition: opacity .12s;
+  }
+  .tip b { color: var(--accent); font-weight: 700; }
+  .tip.show { opacity: 1; }
+  .axis { display: flex; justify-content: space-between; font-size: 13px; color: var(--on-panel-muted); margin: 10px 0 20px; font-variant-numeric: tabular-nums; }
+
+  .pills { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
+  .pills::-webkit-scrollbar { display: none; }
+  .pill { flex: none; background: var(--pill); border-radius: 999px; padding: 9px 13px; font-size: 13.5px; font-weight: 600; color: var(--on-panel); white-space: nowrap; }
+  .pill b { color: var(--accent); font-weight: 600; margin-left: 4px; }
+
+  /* ---- white sheet ---- */
+  .sheet { background: var(--sheet); border-radius: 28px 28px 0 0; margin-top: -1px; padding: 22px 16px calc(env(safe-area-inset-bottom, 0px) + 28px); position: relative; top: -14px; }
+  h2 { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-faint); margin: 8px 4px 10px; }
+  .list { display: grid; gap: 8px; margin-bottom: 18px; }
+  .card { background: var(--card); border-radius: var(--radius-card); padding: 12px 14px; display: flex; align-items: center; gap: 12px; }
+  .tile { width: 38px; height: 38px; border-radius: 11px; background: var(--tile); color: var(--money-in); display: grid; place-items: center; flex: none; font-weight: 700; font-size: 15px; }
+  .tile.out { background: #efe9dd; color: #7a5a2b; }
+  .card-main { flex: 1; min-width: 0; }
+  .card-title { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card-sub { font-size: 13px; color: var(--ink-muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card-end { text-align: right; flex: none; }
+  .amount { font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+  .amount.in { color: var(--money-in); }
+  .amount-sub { font-size: 12px; color: var(--ink-muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .notice { background: #fbf3df; color: #5b4615; border-radius: var(--radius-card); padding: 12px 14px; font-size: 14px; line-height: 1.45; margin-bottom: 16px; }
+  .notice code { font-size: 12.5px; background: rgba(0,0,0,.06); padding: 1px 5px; border-radius: 5px; }
+  .empty { color: var(--ink-muted); font-size: 14px; line-height: 1.5; padding: 4px 4px 12px; }
+  .error { background: #fde8e3; color: #7a2615; }
+
+  details { margin-top: 4px; }
+  summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--ink-muted); padding: 8px 4px; border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 7px 4px; border-bottom: 1px solid var(--hairline); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--ink-faint); font-weight: 600; font-size: 12px; }
+
+  .menu {
+    position: absolute; right: 16px; top: calc(env(safe-area-inset-top, 0px) + 56px); z-index: 5;
+    background: #fff; color: var(--ink); border-radius: 14px; padding: 6px; min-width: 210px;
+    box-shadow: 0 12px 32px rgba(0,0,0,.25);
+  }
+  .menu button { display: block; width: 100%; text-align: left; border: 0; background: none; font: inherit; font-size: 15px; padding: 10px 12px; border-radius: 9px; cursor: pointer; color: inherit; }
+  .menu button:hover { background: var(--card); }
+  .app { position: relative; }
+  .stale { opacity: .6; transition: opacity .2s; }
+</style>
+</head>
+<body>
+<main class="app" id="app">
+  <section class="panel">
+    <header>
+      <div class="avatar" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.2"/><path d="M3.5 21c.8-4.4 4.2-7 8.5-7s7.7 2.6 8.5 7z"/></svg>
+      </div>
+      <div class="title"><span>BlackWater</span><span class="sample-tag" id="sample-tag" hidden>Sample data</span></div>
+      <button class="icon-btn" id="menu-btn" aria-label="Menu" aria-haspopup="true" aria-expanded="false">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+      </button>
+    </header>
+
+    <p class="eyebrow">Your money</p>
+    <div class="hero" aria-live="polite">
+      <span class="hero-value" id="hero"></span><span class="hero-unit" id="hero-unit">GHS</span>
+    </div>
+    <div class="meta"><span class="badge" id="badge" hidden></span><span class="asof" id="asof"></span></div>
+
+    <ul class="legend">
+      <li><i class="key" style="background: var(--bar)"></i>Balance <span id="lg-bal">–</span></li>
+      <li><i class="key" style="background: var(--spent)"></i>Spent <span id="lg-out">–</span></li>
+    </ul>
+
+    <div class="chart" id="chart" tabindex="0" role="group" aria-label="Balance at the end of each day, with money spent that day. Use the arrow keys to move between days.">
+      <svg id="svg" aria-hidden="true"></svg>
+      <div class="tip" id="tip" role="status"></div>
+    </div>
+    <div class="axis"><span id="ax-start"></span><span>Today</span></div>
+
+    <div class="pills" id="pills"></div>
+  </section>
+
+  <section class="sheet">
+    <div id="notice"></div>
+    <h2>Accounts</h2>
+    <div class="list" id="accounts"></div>
+    <h2>Recent</h2>
+    <div class="list" id="recent"></div>
+    <details>
+      <summary>Daily table</summary>
+      <table>
+        <thead><tr><th>Day</th><th>Balance</th><th>In</th><th>Out</th></tr></thead>
+        <tbody id="table"></tbody>
+      </table>
+    </details>
+  </section>
+
+  <div class="menu" id="menu" role="menu" hidden>
+    <button role="menuitem" id="m-sample"></button>
+    <button role="menuitem" id="m-refresh">Refresh</button>
+    <button role="menuitem" id="m-token">Set access token…</button>
+  </div>
+</main>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
+  };
+
+  // A token can arrive once in the URL (#token=...) and is then kept.
+  const hashToken = new URLSearchParams(location.hash.slice(1)).get('token');
+  if (hashToken) { store.set('bw.token', hashToken); history.replaceState(null, '', location.pathname + location.search); }
+  let demo = new URLSearchParams(location.search).get('demo') === '1' || store.get('bw.demo') === '1';
+
+  const money = new Intl.NumberFormat('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmt = (p) => money.format(p / 100);
+  const signed = (p) => (p > 0 ? '+' : p < 0 ? '−' : '') + 'GHS ' + fmt(Math.abs(p));
+  const day = (iso) => new Date(iso + 'T12:00:00');
+  const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
+  const longDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const monthName = new Intl.DateTimeFormat('en-GB', { month: 'short' });
+  const timeFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+
+  let data = null;
+  let selected = null;     // index into data.days while scrubbing / focused
+  let resetTimer = 0;
+
+  // ---------- hero number with rolling digits ----------
+  function roll(target, text, direction) {
+    const prev = target.dataset.text || '';
+    target.dataset.text = text;
+    if (prev === text) return;
+    const width = Math.max(prev.length, text.length);
+    const P = prev.padStart(width, ' '), T = text.padStart(width, ' ');
+    target.textContent = '';
+    for (let i = 0; i < width; i++) {
+      if (T[i] === ' ') continue;
+      const slot = el('span', 'roll');
+      const cur = el('span', null, T[i]);
+      slot.append(cur);
+      if (prev && P[i] !== T[i]) {
+        cur.className = direction >= 0 ? 'in-up' : 'in-down';
+        if (P[i] !== ' ') slot.append(el('span', 'old ' + (direction >= 0 ? 'out-up' : 'out-down'), P[i]));
+      }
+      target.append(slot);
+    }
+  }
+
+  let heroValue = null;
+  function setHero(p) {
+    const hero = $('hero');
+    if (p == null) {
+      hero.dataset.text = '';
+      hero.textContent = '';
+      hero.append(el('span', 'hero-empty', 'No balance yet'));
+      $('hero-unit').hidden = true;
+      heroValue = null;
+      return;
+    }
+    $('hero-unit').hidden = false;
+    if (!hero.dataset.text) hero.textContent = '';
+    hero.classList.toggle('long', fmt(p).length > 10);
+    roll(hero, fmt(p), heroValue == null ? 0 : Math.sign(p - heroValue));
+    heroValue = p;
+  }
+
+  // ---------- chart ----------
+  const W_GAP = 0.3;    // share of each slot left as surface gap (>= 2px)
+  function geometry() {
+    const svg = $('svg');
+    const w = svg.clientWidth, h = svg.clientHeight;
+    const n = data.days.length;
+    const slot = w / n;
+    const gap = Math.max(2, slot * W_GAP);
+    const bw = Math.min(24, slot - gap);
+    const max = Math.max(1, ...data.days.map((d) => Math.max(d.balance || 0, d.out))) * 1.06;
+    return { w, h, n, slot, bw, y: (v) => (v / max) * h };
+  }
+
+  // A column whose top corners are rounded (the data end) and whose base is square.
+  function column(x, w, yTop, yBottom, r) {
+    r = Math.max(0, Math.min(r, w / 2, yBottom - yTop));
+    return `M${x},${yBottom}V${yTop + r}Q${x},${yTop} ${x + r},${yTop}H${x + w - r}Q${x + w},${yTop} ${x + w},${yTop + r}V${yBottom}Z`;
+  }
+  const square = (x, w, yTop, yBottom) => `M${x},${yBottom}V${yTop}H${x + w}V${yBottom}Z`;
+
+  function drawChart() {
+    const svg = $('svg');
+    const g = geometry();
+    const parts = [];
+    data.days.forEach((d, i) => {
+      if (d.balance == null && !d.out) return;
+      const x = i * g.slot + (g.slot - g.bw) / 2;
+      const hb = g.y(d.balance || 0), hs = g.y(Math.min(d.out, Math.max(d.balance || 0, d.out)));
+      const on = i === selected;
+      const bar = on ? 'var(--bar-selected)' : 'var(--bar)';
+      const spent = on ? 'var(--spent-selected)' : 'var(--spent)';
+      const top = Math.max(hb, hs);
+      if (hs > 0 && top - hs > 2 + 2) {
+        // spent segment (square), a 2px surface gap, then the rest of the balance with the rounded end
+        parts.push(`<path d="${square(x, g.bw, g.h - hs, g.h)}" fill="${spent}"/>`);
+        parts.push(`<path d="${column(x, g.bw, g.h - top, g.h - hs - 2, 4)}" fill="${bar}"/>`);
+      } else if (hs > 0) {
+        parts.push(`<path d="${column(x, g.bw, g.h - Math.max(hs, 2), g.h, 4)}" fill="${spent}"/>`);
+      } else {
+        parts.push(`<path d="${column(x, g.bw, g.h - Math.max(hb, 2), g.h, 4)}" fill="${bar}"/>`);
+      }
+    });
+    if (selected != null) {
+      const d = data.days[selected];
+      const cx = selected * g.slot + g.slot / 2;
+      const cy = g.h - Math.max(g.y(Math.max(d.balance || 0, d.out)), 2);
+      parts.push(`<circle cx="${cx}" cy="${cy}" r="7" fill="var(--panel)" stroke="var(--bar-selected)" stroke-width="2.5"/>`);
+    }
+    svg.innerHTML = parts.join('');
+  }
+
+  function showTip() {
+    const tip = $('tip');
+    if (selected == null) { tip.classList.remove('show'); return; }
+    const g = geometry();
+    const d = data.days[selected];
+    const net = d.in - d.out;
+    tip.textContent = '';
+    tip.append(el('span', null, shortDate.format(day(d.date)) + ' · '), el('b', null, net === 0 ? 'no change' : signed(net)));
+    const cx = selected * g.slot + g.slot / 2;
+    const cy = g.h - Math.max(g.y(Math.max(d.balance || 0, d.out)), 2) - 14;
+    const half = tip.offsetWidth / 2;
+    tip.style.left = Math.min(Math.max(cx, half), g.w - half) + 'px';
+    tip.style.top = Math.max(cy, 30) + 'px';
+    tip.classList.add('show');
+  }
+
+  // Everything that follows the selected day: hero, date, legend, tooltip.
+  function focusDay() {
+    const days = data.days;
+    const i = selected == null ? days.length - 1 : selected;
+    const d = days[i];
+    setHero(selected == null ? data.balance : d.balance);
+    $('asof').textContent = selected == null ? longDate.format(new Date()) : longDate.format(day(d.date));
+    $('lg-bal').textContent = d.balance == null ? '–' : 'GHS ' + fmt(d.balance);
+    $('lg-out').textContent = 'GHS ' + fmt(d.out) + (selected == null ? ' today' : '');
+    drawChart();
+    showTip();
+  }
+
+  function select(i) {
+    clearTimeout(resetTimer);
+    i = Math.max(0, Math.min(data.days.length - 1, i));
+    if (i === selected) return;
+    selected = i;
+    focusDay();
+  }
+  function clearSelection(delay) {
+    clearTimeout(resetTimer);
+    resetTimer = setTimeout(() => { selected = null; focusDay(); }, delay);
+  }
+
+  const chart = $('chart');
+  const indexAt = (clientX) => {
+    const r = chart.getBoundingClientRect();
+    return Math.floor(((clientX - r.left) / r.width) * data.days.length);
+  };
+  chart.addEventListener('pointerdown', (e) => { if (data) { select(indexAt(e.clientX)); } });
+  chart.addEventListener('pointermove', (e) => { if (data && (e.pointerType === 'mouse' || e.buttons)) select(indexAt(e.clientX)); });
+  chart.addEventListener('pointerleave', () => data && clearSelection(250));
+  chart.addEventListener('pointerup', (e) => { if (data && e.pointerType !== 'mouse') clearSelection(1600); });
+  chart.addEventListener('pointercancel', () => data && clearSelection(0));
+  chart.addEventListener('keydown', (e) => {
+    if (!data) return;
+    const last = data.days.length - 1, cur = selected == null ? last : selected;
+    const moves = { ArrowLeft: cur - 1, ArrowRight: cur + 1, Home: 0, End: last };
+    if (e.key in moves) { e.preventDefault(); select(moves[e.key]); }
+    if (e.key === 'Escape') clearSelection(0);
+  });
+  chart.addEventListener('blur', () => data && clearSelection(0));
+
+  // ---------- rest of the page ----------
+  function render() {
+    $('sample-tag').hidden = !data.sample;
+    const badge = $('badge');
+    if (data.change && data.balance != null) {
+      const base = data.balance - data.change.amount;
+      const pct = base > 0 ? (data.change.amount / base) * 100 : null;
+      const up = data.change.amount >= 0;
+      badge.hidden = false;
+      badge.className = 'badge' + (up ? '' : ' down');
+      badge.innerHTML = `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M8 ${up ? 11.5 : 4.5}V${up ? 4.8 : 11.2}M5.2 ${up ? 7.6 : 8.4}L8 ${up ? 4.8 : 11.2}l2.8 ${up ? 2.8 : -2.8}" stroke="var(--badge)" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      const days = Math.round((Date.now() - day(data.change.since)) / 864e5);
+      badge.append(document.createTextNode(
+        (pct == null ? signed(data.change.amount) : (up ? '+' : '−') + Math.abs(pct).toFixed(1) + '%') + ' · ' + days + 'd'));
+      badge.setAttribute('aria-label', `${up ? 'Up' : 'Down'} ${signed(data.change.amount)} since ${longDate.format(day(data.change.since))}`);
+    } else {
+      badge.hidden = true;
+    }
+    $('ax-start').textContent = shortDate.format(day(data.days[0].date));
+
+    const pills = $('pills');
+    pills.textContent = '';
+    const pillMonth = monthName.format(day(data.month.from));
+    for (const [label, value] of [[`Spent in ${pillMonth}`, data.month.out], ['Received', data.month.in], ['Fees', data.month.fees]]) {
+      const p = el('span', 'pill', label);
+      p.append(el('b', null, 'GHS ' + fmt(value)));
+      pills.append(p);
+    }
+
+    const notice = $('notice');
+    notice.textContent = '';
+    if (data.pending > 0) {
+      const n = el('div', 'notice');
+      n.append(
+        el('strong', null, `${data.pending} message${data.pending === 1 ? ' is' : 's are'} waiting for a template. `),
+        document.createTextNode('On your Mac run '), el('code', null, 'ledger generate --db …'),
+        document.createTextNode(' then '), el('code', null, 'ledger ingest --pending --db …'), document.createTextNode('.'));
+      notice.append(n);
+    }
+
+    const month = monthName.format(day(data.month.from));
+    const accounts = $('accounts');
+    accounts.textContent = '';
+    if (!data.accounts.length) accounts.append(el('p', 'empty', data.count ? 'No message has stated a balance yet.' : 'No transactions yet. Share a MoMo or bank SMS from your iPhone, or open the menu and choose Show sample data.'));
+    for (const a of data.accounts) {
+      const c = el('div', 'card');
+      c.append(el('div', 'tile', a.name.slice(0, 1)));
+      const main = el('div', 'card-main');
+      main.append(el('div', 'card-title', a.name),
+        el('div', 'card-sub', 'Updated ' + shortDate.format(new Date(a.asOf))));
+      main.title = `${a.count} message${a.count === 1 ? '' : 's'}`;
+      const end = el('div', 'card-end');
+      end.append(el('div', 'amount in', 'GHS ' + fmt(a.balance)),
+        el('div', 'amount-sub', (a.monthChange >= 0 ? '↑ ' : '↓ ') + fmt(Math.abs(a.monthChange)) + ' in ' + month));
+      c.append(main, end);
+      accounts.append(c);
+    }
+
+    const recent = $('recent');
+    recent.textContent = '';
+    if (!data.recent.length) recent.append(el('p', 'empty', 'Nothing yet.'));
+    for (const t of data.recent) {
+      const isIn = t.direction === 'credit';
+      const c = el('div', 'card');
+      const tile = el('div', 'tile' + (isIn ? '' : ' out'));
+      tile.innerHTML = isIn
+        ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 7 7 17M7 9v8h8"/></svg>'
+        : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
+      const main = el('div', 'card-main');
+      const who = t.counterparty || (t.direction === 'fee' ? 'Fee' : isIn ? 'Money received' : 'Payment');
+      main.append(el('div', 'card-title', who),
+        el('div', 'card-sub', (t.time ? timeFmt.format(new Date(t.time)) + ' · ' : '') + t.account));
+      const end = el('div', 'card-end');
+      end.append(el('div', 'amount' + (isIn ? ' in' : ''), (isIn ? '+' : '−') + fmt(t.amount)));
+      if (t.fee + t.tax > 0) end.append(el('div', 'amount-sub', 'fee ' + fmt(t.fee + t.tax)));
+      c.append(main, end);
+      recent.append(c);
+    }
+
+    const table = $('table');
+    table.textContent = '';
+    for (const d of [...data.days].reverse()) {
+      const tr = el('tr');
+      tr.append(el('td', null, shortDate.format(day(d.date))), el('td', null, d.balance == null ? '–' : fmt(d.balance)),
+        el('td', null, d.in ? fmt(d.in) : '–'), el('td', null, d.out ? fmt(d.out) : '–'));
+      table.append(tr);
+    }
+
+    $('m-sample').textContent = demo ? 'Show my data' : 'Show sample data';
+    if (selected != null && selected >= data.days.length) selected = null;
+    focusDay();
+  }
+
+  function showError(message) {
+    const notice = $('notice');
+    notice.textContent = '';
+    notice.append(el('div', 'notice error', message));
+  }
+
+  let loading = false;
+  async function load() {
+    if (loading) return;
+    loading = true;
+    $('app').classList.toggle('stale', !!data);
+    try {
+      const headers = {};
+      const token = store.get('bw.token');
+      if (token) headers.Authorization = 'Bearer ' + token;
+      const res = await fetch('/api/summary' + (demo ? '?demo=1' : ''), { headers, cache: 'no-store' });
+      if (res.status === 401) { showError('This server needs an access token. Open the menu and choose Set access token.'); return; }
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      data = await res.json();
+      render();
+    } catch (err) {
+      showError('Can’t reach ledger serve on your Mac (' + err.message + '). Is it running?');
+    } finally {
+      loading = false;
+      $('app').classList.remove('stale');
+    }
+  }
+
+  // ---------- menu ----------
+  const menu = $('menu'), menuBtn = $('menu-btn');
+  const toggleMenu = (open) => { menu.hidden = !open; menuBtn.setAttribute('aria-expanded', String(open)); if (open) menu.querySelector('button').focus(); };
+  menuBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleMenu(menu.hidden); });
+  document.addEventListener('click', (e) => { if (!menu.contains(e.target)) toggleMenu(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { toggleMenu(false); menuBtn.focus(); } });
+  $('m-sample').addEventListener('click', () => { demo = !demo; store.set('bw.demo', demo ? '1' : null); toggleMenu(false); heroValue = null; load(); });
+  $('m-refresh').addEventListener('click', () => { toggleMenu(false); load(); });
+  $('m-token').addEventListener('click', () => {
+    toggleMenu(false);
+    const t = prompt('Access token (the LEDGER_INGEST_TOKEN your Mac uses). Leave empty to clear.', store.get('bw.token') || '');
+    if (t !== null) { store.set('bw.token', t.trim() || null); load(); }
+  });
+
+  window.addEventListener('resize', () => data && focusDay());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+  setInterval(() => { if (!document.hidden && selected == null) load(); }, 20000);
+  load();
+})();
+</script>
+</body>
+</html>

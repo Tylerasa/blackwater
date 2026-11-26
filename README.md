@@ -27,6 +27,7 @@ internal/spec/         Spec type, Execute, Validate, JSON store, LLM Generate
 internal/normalize/    raw captures → canonical Transaction shape
 internal/store/        SQLite persistence with idempotent inserts
 internal/pipeline/     shared ingest chain used by `ingest` + `serve`
+internal/report/       dashboard numbers (balances, daily series, totals) + sample data
 internal/group/        stub, milestone 4 (dedupe across paired SMS)
 ios/                   iOS Share Extension + container app (see ios/README.md)
 templates/             templates.json (community-contributed cache)
@@ -60,7 +61,8 @@ ledger ingest --pending --db ledger.db
 ledger sum --db ledger.db
 ledger sum --db ledger.db --since 2025-02-01 --until 2025-02-28
 
-# start the LAN HTTP endpoint the iOS Share Extension POSTs into
+# start the LAN HTTP endpoint the iOS Share Extension POSTs into;
+# it also serves the dashboard at the same address
 ledger serve --db ledger.db --addr :9090
 # reachable from iOS as http://<hostname>.local:9090 (mDNS)
 
@@ -185,6 +187,29 @@ over/under-masking:
   `<NAME>`.** Same reasoning as above; the rule spec asked for Title-case
   pair masking, and disambiguating merchant vs. human names is out of
   scope for milestone 1.
+
+## Dashboard
+
+`ledger serve` doubles as a dashboard: open its address (e.g.
+`http://<hostname>.local:9090`) in Safari on your phone or Mac. The
+BlackWater iOS app opens to the same dashboard, drawn natively.
+
+It shows your balance (the latest balance each account's SMS stated,
+summed across MTN MoMo, Ecobank, …), one bar per day for the last 40
+days — the bar is the end-of-day balance, the darker base is money spent
+that day — and this month's spending, income and fees, then your accounts
+and recent transactions. Drag across the chart to see any day. A "Daily
+table" under the transactions lists the same numbers.
+
+The page refreshes every 20 seconds, so a message shared from the phone
+shows up on its own. Use the **…** menu → **Show sample data** to see it
+with made-up history. Numbers come from `GET /api/summary` (JSON; add
+`?demo=1` for sample data). If the server runs with a token, the API
+needs it too: choose **Set access token** in the menu, or open the page
+once as `http://…:9090/#token=<token>`.
+
+Transfers between your own accounts (Ecobank → MoMo) currently count as
+both money out and money in; merging them is milestone 4's grouping step.
 
 ## Persistence
 
