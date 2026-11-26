@@ -1,15 +1,438 @@
 {
-  "007b77824a278dd6d5013a4f429c511b4ca86ecbefaaa6bb33e1a54ae8b77103": {
-    "fingerprint": "007b77824a278dd6d5013a4f429c511b4ca86ecbefaaa6bb33e1a54ae8b77103",
+  "018599a3ea43c05487153a6eda6b20d7521fe3f3618a168739d285daf819bf03": {
+    "fingerprint": "018599a3ea43c05487153a6eda6b20d7521fe3f3618a168739d285daf819bf03",
     "sender": "MobileMoney",
-    "pattern": "^Payment received for GHS\\s*(?P\u003camount\u003e[0-9.,]+) from (?P\u003ccounterparty\u003e.+?)\\s+Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s*\\.\\s*Available Balance: GHS\\s*(?P\u003cavailable_balance\u003e[0-9.,]+)\\.\\s*Reference: .+?,(?P\u003creference\u003e[0-9x]+), from .+?\\.\\s*Transaction ID: (?P\u003ctransaction_id\u003e\\d+)\\.\\s*TRANSACTION FEE:\\s*(?P\u003cfee\u003e[0-9.,]+)$",
+    "pattern": "^Payment made for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\s*Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s*\\.\\s*Available Balance: GHS\\s*[0-9.,]+\\.\\s*Reference: Q\\.\\s*Transaction ID: (?P\u003creference\u003e\\d+)\\.\\s*Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s*Tax charged: (?P\u003ctax\u003e[0-9.,]+)\\.\\s*Download the .+? for a Faster \u0026 .+?\\.\\s*Click here: https://bit\\.ly/downloadMyMoMo",
     "fields": {
       "amount": {
         "kind": "amount"
       },
-      "available_balance": {
-        "kind": "balance",
-        "optional": true
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "tax": {
+        "kind": "other",
+        "note": "tax amount"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "06a9b73447c02912c7a494b40e4473df6f87f38f200826fb252ac939fb2764a5": {
+    "fingerprint": "06a9b73447c02912c7a494b40e4473df6f87f38f200826fb252ac939fb2764a5",
+    "sender": "ECOBANK",
+    "pattern": "^GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+Debited from ac \\*\\*\\*(?P\u003cnum\u003e\\d+)\\s+REF:(?P\u003creference\u003e[A-Z0-9]+)\\s+(?P\u003ccounterparty\u003e.+?)\\s+on\\s+(?P\u003cdate\u003e\\d{2}-[A-Z]{3}-\\d{2})\\.\\s+Your\\s+Available\\s+Balance\\s+is\\s+GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.\\s+NEVER\\s+Share\\s+your\\s+PIN\\/OTP\\/Card\\s+Details\\.",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "num": {
+        "kind": "other"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "0769f02cd5456492a0a0a5147fdbb84fc934a641e8e4a8f4c5289fd6ef4e30a7": {
+    "fingerprint": "0769f02cd5456492a0a0a5147fdbb84fc934a641e8e4a8f4c5289fd6ef4e30a7",
+    "sender": "MobileMoney",
+    "pattern": "^Payment made for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\s*Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s*\\.\\s*Available Balance: GHS\\s*[0-9.,]+\\.\\s*Reference: Q\\.\\s*Transaction ID: (?P\u003creference\u003e\\d+)\\.\\s*Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s*Tax charged: (?P\u003ctax\u003e[0-9.,]+)\\.\\s*Download the .+? for a Faster \u0026 .+?\\.\\s*Click here: https://bit\\.ly/downloadMyMoMo",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "tax": {
+        "kind": "other",
+        "note": "tax amount"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "0c44a5d6bd187f50805e6652b036af2cbeb4f58383e739a284d650af67709cc8": {
+    "fingerprint": "0c44a5d6bd187f50805e6652b036af2cbeb4f58383e739a284d650af67709cc8",
+    "sender": "MobileMoney",
+    "pattern": "^Payment for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\.Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\. Transaction Id: (?P\u003creference\u003e\\d+)\\. Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+),Tax Charged [0-9]+\\.Download the .+? for a Faster \u0026 .+?\\. Click here: https://bit\\.ly/downloadMyMoMo$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "0f106807b98a4b405410c5fee85d7688115a2a1f0dc0efd222c01d412254082f": {
+    "fingerprint": "0f106807b98a4b405410c5fee85d7688115a2a1f0dc0efd222c01d412254082f",
+    "sender": "MobileMoney",
+    "pattern": "^Payment made for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\s*Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s*\\.\\s*Available Balance: GHS\\s*[0-9.,]+\\.\\s*Reference: Q\\.\\s*Transaction ID: (?P\u003creference\u003e\\d+)\\.\\s*Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s*Tax charged: (?P\u003ctax\u003e[0-9.,]+)\\.\\s*Download the .+? for a Faster \u0026 .+?\\.\\s*Click here: https://bit\\.ly/downloadMyMoMo",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "tax": {
+        "kind": "other",
+        "note": "tax amount"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "1734097bb81bb7d4de1ef8e3671ffd2221245efecb2ab963de52b081a1de0177": {
+    "fingerprint": "1734097bb81bb7d4de1ef8e3671ffd2221245efecb2ab963de52b081a1de0177",
+    "sender": "ECOBANK",
+    "pattern": "^GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+Debited from ac \\*\\*\\*(?P\u003cnum\u003e\\d+)\\s+REF:(?P\u003cref1\u003e\\S+)\\s+CHARGE REF:(?P\u003cref2\u003e\\S+)\\s+MTN_MOBILE_MONEY\\s+MOBILE NO\\s+(?P\u003cmsisdn\u003e\\d+)\\s+on\\s+(?P\u003cdate\u003e\\d{1,2}-\\w+-\\d{2})\\.\\s+Your Available Balance is GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.\\s+NEVER Share your PIN/OTP/Card Details\\.",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "msisdn": {
+        "kind": "msisdn"
+      },
+      "num": {
+        "kind": "other",
+        "note": "last 4 digits of account"
+      },
+      "ref1": {
+        "kind": "reference"
+      },
+      "ref2": {
+        "kind": "reference",
+        "optional": true,
+        "note": "charge reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "196f7f73b61d24ef54bcae7b082834c889398816007a41c9170894e1c6cfc46f": {
+    "fingerprint": "196f7f73b61d24ef54bcae7b082834c889398816007a41c9170894e1c6cfc46f",
+    "sender": "ECOBANK",
+    "pattern": "GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+Debited from ac \\*\\*\\*(?P\u003cnum\u003e\\d+)\\s+REF:(?P\u003cref\u003e\\w+)\\s+(?P\u003ccounterparty\u003e.+?)\\s+ON REF:[A-Z0-9]+\\s+VODAFONE_CASH\\s+MOBILE NO\\s+(?P\u003cmsisdn\u003e\\d+)\\s+on\\s+(?P\u003cdate\u003e\\d{2}-[A-Z]{3}-\\d{2})\\.\\s+Your Available Balance is GHS\\s+(?P\u003cbalance\u003e[0-9.,]+)\\.\\s+Keep your Password \u0026 PIN confidential\\.",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "msisdn": {
+        "kind": "msisdn"
+      },
+      "num": {
+        "kind": "other",
+        "note": "last 4 digits of account"
+      },
+      "ref": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "1afd31a8f0dafb78e5103f8e73f65e57abc4f18db57d369ecbfbc4e8a795ab29": {
+    "fingerprint": "1afd31a8f0dafb78e5103f8e73f65e57abc4f18db57d369ecbfbc4e8a795ab29",
+    "sender": "Fidelity",
+    "pattern": "^Debit Alert,\\s+Amount:\\s+GHS\\s*(?P\u003camount\u003e[0-9.,]+),\\s+Acct Num:\\s+(?P\u003creference\u003e[0-9x]+),\\s+Date:\\s+(?P\u003cdate\u003e\\d{2}-\\d{2}-\\d{4})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2}),\\s+Narration:\\s+(?P\u003cnarration\u003e[^,]+),\\s+(?P\u003ccounterparty\u003e.+?)\\s+-\\s+(?P\u003cmsisdn\u003e\\d+)\\s+-\\s+.+?\\s+-\\s+\\d+,\\s+Current bal:GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.?$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "msisdn": {
+        "kind": "msisdn"
+      },
+      "narration": {
+        "kind": "other"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "time": {
+        "kind": "time"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "1afd5f9557c668127dc5519fe84671c4796314149fd74af06cb417bf438877c7": {
+    "fingerprint": "1afd5f9557c668127dc5519fe84671c4796314149fd74af06cb417bf438877c7",
+    "sender": "MobileMoney",
+    "pattern": "^Payment made for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\s+Current Balance:\\s+GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s+\\.\\s+Available Balance:\\s+GHS\\s*[0-9.,]+\\s*\\.\\s+Reference:\\s+(?P\u003creference\u003e\\S+)\\s*\\.\\s+Transaction ID:\\s+(?P\u003ctransaction_id\u003e\\d+)\\s*\\.\\s+Fee charged:\\s+GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s+Tax charged:\\s+(?P\u003ctax\u003e\\d+)\\s*\\.\\s+Download the .+? for a Faster \u0026 Easier Experience\\.\\s+Click here:\\s+https://bit\\.ly/downloadMyMoMo$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "tax": {
+        "kind": "other",
+        "note": "tax amount"
+      },
+      "transaction_id": {
+        "kind": "other",
+        "note": "transaction ID"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "1c866d1de1b6c51ce521e93c2e0825ec78b01089ccde6a3f2491010cecb6e2f1": {
+    "fingerprint": "1c866d1de1b6c51ce521e93c2e0825ec78b01089ccde6a3f2491010cecb6e2f1",
+    "sender": "MobileMoney",
+    "pattern": "^Load your wallet and share the MoMo!\\s+Send money instantly and securely to family and friends\\.\\s+Dial \\*(?P\u003cnum\u003e\\d+)# or use the MoMoApp\\s+https://mtnmymomo\\.onelink\\.me/[A-Za-z0-9]+/[A-Za-z0-9]+$",
+    "fields": {
+      "num": {
+        "kind": "other",
+        "note": "USSD code for mobile money access"
+      }
+    },
+    "direction": "info",
+    "version": 1
+  },
+  "1d7ee41a224eca2c667b6ec301e343fd5bc5a2559ae9ea0847265e4611020575": {
+    "fingerprint": "1d7ee41a224eca2c667b6ec301e343fd5bc5a2559ae9ea0847265e4611020575",
+    "sender": "ECOBANK",
+    "pattern": "^Use this this token: (?P\u003creference\u003e\\d+) to continue with your online purchase, the pan african bank\\.?$",
+    "fields": {
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "info",
+    "version": 1
+  },
+  "21a081b49206fcd17afaa5192e8b06d6a567aff8bbf89f0ccfb06f87e98911f3": {
+    "fingerprint": "21a081b49206fcd17afaa5192e8b06d6a567aff8bbf89f0ccfb06f87e98911f3",
+    "sender": "MobileMoney",
+    "pattern": "^Enjoy\\s+(?P\u003cnum1\u003e\\d+)\\s+FREE\\s+MTN\\s+minutes\\s+when\\s+you\\s+recharge\\s+GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+or\\s+more\\s+via\\s+MoMo!\\s+Get\\s+a\\s+(?P\u003cnum2\u003e\\d+)%\\s+bonus\\s+by\\s+using\\s+the\\s+myMoMo\\s+App\\.\\s+Visit:\\s+https://mtnmymomo\\.onelink\\.me/[A-Za-z0-9]+/[A-Za-z0-9]+ for the app\\.",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "num1": {
+        "kind": "other",
+        "note": "number of free minutes"
+      },
+      "num2": {
+        "kind": "other",
+        "note": "bonus percentage"
+      }
+    },
+    "direction": "info",
+    "version": 1
+  },
+  "22406889a8ce473c923200c8d7df7fb036f0eb04ba2b5711196f1ea4f10741d7": {
+    "fingerprint": "22406889a8ce473c923200c8d7df7fb036f0eb04ba2b5711196f1ea4f10741d7",
+    "sender": "MobileMoney",
+    "pattern": "^Payment for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\.Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\. Transaction Id: (?P\u003creference\u003e\\d+)\\. Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+),Tax Charged [0-9]+\\.Download the .+? for a Faster \u0026 .+?\\. Click here: https://bit\\.ly/downloadMyMoMo$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "2690cb5ee81455f58a97d136fa4d7e0efe4464276fe5c9e98fb472181d1bc1f6": {
+    "fingerprint": "2690cb5ee81455f58a97d136fa4d7e0efe4464276fe5c9e98fb472181d1bc1f6",
+    "sender": "MobileMoney",
+    "pattern": "^Cash\\s+Out\\s+made\\s+for\\s+GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+to\\s+(?P\u003ccounterparty\u003e.+?)\\.\\s+Current\\s+Balance:\\s+GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s+Financial\\s+Transaction\\s+Id:\\s+(?P\u003creference\u003e\\d+)\\.\\s+Cash-out\\s+fee\\s+is\\s+charged\\s+automatically\\s+from\\s+your\\s+.+?\\s+wallet\\.\\s+Please\\s+do\\s+not\\s+pay\\s+any\\s+fees\\s+to\\s+the\\s+Agent\\.\\s+Thank\\s+you\\s+for\\s+using\\s+.+?\\.\\s+Fee\\s+charged:\\s+GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\.$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "29a0683b877ba6257f3082a177c289a5580d530fabefa0522dce2c9f06bb9dd4": {
+    "fingerprint": "29a0683b877ba6257f3082a177c289a5580d530fabefa0522dce2c9f06bb9dd4",
+    "sender": "MobileMoney",
+    "pattern": "^Payment for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\.Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\. Transaction Id: (?P\u003creference\u003e\\d+)\\. Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+),Tax Charged [0-9]+\\.Download the .+? for a Faster \u0026 .+?\\. Click here: https://bit\\.ly/downloadMyMoMo$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "2b58f432ec776bec3b21e6f84d4b58482da5d011ae3f127acbf739fd19dd905c": {
+    "fingerprint": "2b58f432ec776bec3b21e6f84d4b58482da5d011ae3f127acbf739fd19dd905c",
+    "sender": "Fidelity",
+    "pattern": "^Debit Alert,\\s*Amount:\\s*GHS(?P\u003camount\u003e[0-9.,]+),\\s*Acct Num:\\s*(?P\u003creference\u003e[0-9x]+),\\s*Date:\\s*(?P\u003cdate\u003e\\d{2}-\\d{2}-\\d{4})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2}),\\s*Narration:\\s*Account to Wallet,\\s*(?P\u003ccounterparty\u003e.+?)\\s+FROM AC\\s+(?P\u003cname\u003e.+?)\\s+TO MTN\\s+-\\s+(?P\u003cmsisdn\u003e\\d+)\\s+-\\s+SESSION ID\\s+-\\s+\\d+\\s+-\\s+UserNarration\\s+-\\s*,\\s*Current bal:GHS(?P\u003cbalance\u003e[0-9.,]+)\\.",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "msisdn": {
+        "kind": "msisdn"
+      },
+      "name": {
+        "kind": "counterparty"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "time": {
+        "kind": "time"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "2efb4b6070811e714f71a0dab0ad435210bc344610a370b9430e905805f0a4bb": {
+    "fingerprint": "2efb4b6070811e714f71a0dab0ad435210bc344610a370b9430e905805f0a4bb",
+    "sender": "MobileMoney",
+    "pattern": "^Y'ello\\s+(?P\u003cname\u003e.+?)!\\s+This\\s+season\\s+of\\s+love,\\s+use\\s+the\\s+Kashme\\s+feature\\s+on\\s+the\\s+MyMoMo\\s+app\\s+to\\s+easily\\s+request\\s+MoMo\\s+from\\s+your\\s+loved\\s+ones\\.\\s+Whether\\s+it's\\s+from\\s+bae,\\s+boo,\\s+family\\s+or\\s+a\\s+friend,\\s+a\\s+little\\s+MoMo\\s+goes\\s+a\\s+long\\s+way\\.\\s+Click\\s+here\\s+https://mtnmymomo\\.onelink\\.me/XJOt/Kashme\\s+to\\s+download\\s+MyMoMo\\s+App\\s+now\\s+and\\s+start\\s+sharing\\s+the\\s+love!\\s+#JustMoMoIt!$",
+    "fields": {
+      "name": {
+        "kind": "other",
+        "note": "Customer name or greeting placeholder"
+      }
+    },
+    "direction": "info",
+    "version": 1
+  },
+  "2f6c0456cd92ffb1c5b0c036d2f3ecd65d2c46e2d9743a6f8f423e23a1b09c02": {
+    "fingerprint": "2f6c0456cd92ffb1c5b0c036d2f3ecd65d2c46e2d9743a6f8f423e23a1b09c02",
+    "sender": "MobileMoney",
+    "pattern": "^Payment received for GHS\\s*(?P\u003camount\u003e[0-9.,]+) from (?P\u003ccounterparty\u003e.+?)\\s*\\.\\s*Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s*\\.\\s*Available Balance: GHS\\s*[0-9.,]+\\.\\s*Reference: (?P\u003creference\u003e.+?)\\.\\s*Transaction ID: (?P\u003ctransaction_id\u003e\\d+)\\.\\s*TRANSACTION FEE: (?P\u003cfee\u003e[0-9.,]+)",
+    "fields": {
+      "amount": {
+        "kind": "amount"
       },
       "balance": {
         "kind": "balance"
@@ -24,14 +447,587 @@
         "kind": "reference"
       },
       "transaction_id": {
+        "kind": "other"
+      }
+    },
+    "direction": "credit",
+    "version": 1
+  },
+  "2f86a31c346ebceb4d381c0da391c06418379a2a45f03d8e07aaef91ffdcb2f2": {
+    "fingerprint": "2f86a31c346ebceb4d381c0da391c06418379a2a45f03d8e07aaef91ffdcb2f2",
+    "sender": "ECOBANK",
+    "pattern": "^GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+Debited from ac \\*\\*\\*(?P\u003cnum\u003e\\d+)\\s+REF:(?P\u003creference\u003e[A-Za-z0-9]+)\\s+CHARGE REF:(?P\u003ccharge_ref\u003e[A-Za-z0-9]+)\\s+(?P\u003ccounterparty\u003e.+?)\\s+MOBILE NO\\s+(?P\u003cmsisdn\u003e\\d+)\\s+on\\s+(?P\u003cdate\u003e\\d{2}-[A-Z]{3}-\\d{2})\\.\\s+Your Available Balance is GHS\\s+(?P\u003cbalance\u003e[0-9.,]+)\\.\\s+Keep your Password \u0026 PIN confidential\\.",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "charge_ref": {
+        "kind": "reference",
+        "optional": true
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "msisdn": {
+        "kind": "msisdn"
+      },
+      "num": {
+        "kind": "other"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "33c1836fb12aa00fd3f2e09a1293941c7bff03b24955bf6f0882fc91ff8bbd2d": {
+    "fingerprint": "33c1836fb12aa00fd3f2e09a1293941c7bff03b24955bf6f0882fc91ff8bbd2d",
+    "sender": "Fidelity",
+    "pattern": "^Credit Alert,Amount:\\s*GHS\\s*(?P\u003camount\u003e[0-9.,]+),\\s*Acct Num:\\s*(?P\u003cmsisdn\u003e[0-9x]+),\\s*Date:\\s*(?P\u003cdate\u003e\\d{2}-\\d{2}-\\d{4})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2}),\\s*Narration:\\s*(?P\u003cnarration\u003e.+?),\\s*EFTLS-\\d{2}-[A-Z]{3}-\\d{4}-\\d{6}-\\d{4}\\s+(?P\u003creference\u003e.+?),\\s*Current bal:GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "msisdn": {
+        "kind": "msisdn",
+        "note": "Account number, partially masked"
+      },
+      "narration": {
+        "kind": "other",
+        "note": "Transaction narration/description"
+      },
+      "reference": {
+        "kind": "reference",
+        "note": "Full EFTLS reference with description"
+      },
+      "time": {
+        "kind": "time"
+      }
+    },
+    "direction": "credit",
+    "version": 1
+  },
+  "33e89504da5cee5ba9c91cfb2e665437120e8eb3e24071b4ecc145d2acfc8b22": {
+    "fingerprint": "33e89504da5cee5ba9c91cfb2e665437120e8eb3e24071b4ecc145d2acfc8b22",
+    "sender": "MobileMoney",
+    "pattern": "^Payment for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\.Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\. Transaction Id: (?P\u003creference\u003e\\d+)\\. Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+),Tax Charged [0-9]+\\.Download the .+? for a Faster \u0026 .+?\\. Click here: https://bit\\.ly/downloadMyMoMo$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "3f48175613f6d6857aee7cf39d448db5e76e348c3b8c765c26e1cca97e7c8be0": {
+    "fingerprint": "3f48175613f6d6857aee7cf39d448db5e76e348c3b8c765c26e1cca97e7c8be0",
+    "sender": "MobileMoney",
+    "pattern": "^Cash\\s+Out\\s+made\\s+for\\s+GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+to\\s+(?P\u003ccounterparty\u003e.+?)\\.\\s+Current\\s+Balance:\\s+GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s+Financial\\s+Transaction\\s+Id:\\s+(?P\u003creference\u003e\\d+)\\.\\s+Cash-out\\s+fee\\s+is\\s+charged\\s+automatically\\s+from\\s+your\\s+.+?\\s+wallet\\.\\s+Please\\s+do\\s+not\\s+pay\\s+any\\s+fees\\s+to\\s+the\\s+Agent\\.\\s+Thank\\s+you\\s+for\\s+using\\s+.+?\\.\\s+Fee\\s+charged:\\s+GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\.$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "46683826974dbaefcf8acaf1f26a23dda74d63e86875813fa9d4d7f3584ead94": {
+    "fingerprint": "46683826974dbaefcf8acaf1f26a23dda74d63e86875813fa9d4d7f3584ead94",
+    "sender": "MobileMoney",
+    "pattern": "^Payment for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to ePayment\\s*\\.Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.\\s*Transaction Id: (?P\u003creference\u003e\\d+)\\.\\s*Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+),Tax Charged [0-9.,]+\\.Download the MoMo App for a Faster \u0026 Easier Experience\\.\\s*Click here: https://mtnmymomo\\.onelink\\.me/[A-Za-z0-9]+/[A-Za-z0-9]+$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "46f3d659151d9dee38457a603d06fee610a04cd97a83cd1f11209e8972cd9afb": {
+    "fingerprint": "46f3d659151d9dee38457a603d06fee610a04cd97a83cd1f11209e8972cd9afb",
+    "sender": "MobileMoney",
+    "pattern": "^Hello,\\s*The requested link to account:\\s*(?P\u003creference\u003e[0-9]+)\\s*at\\s*OPSWALLET-PERSONAL\\s*has been removed\\.\\s*TRANSACTION FEE IS\\s*(?P\u003cfee\u003e[0-9.]+)",
+    "fields": {
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "fee",
+    "version": 1
+  },
+  "4f1ea1217f536211b6274a7ef7be61d0b21fec3f2348175f5120de5d65713d6e": {
+    "fingerprint": "4f1ea1217f536211b6274a7ef7be61d0b21fec3f2348175f5120de5d65713d6e",
+    "sender": "MobileMoney",
+    "pattern": "^Your payment of GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?) has been completed at (?P\u003cdate\u003e\\d{4}-\\d{2}-\\d{2})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2})\\. Your new balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\. Fee was GHS\\s*(?P\u003cfee\u003e[0-9.,]+) Tax was GHS\\s*(?P\u003ctax\u003e[0-9.,]+)\\. Reference: .+?,(?P\u003cmsisdn\u003e\\d+),Q\\. Financial Transaction Id: (?P\u003creference\u003e\\d+)\\. External Transaction Id: \\d+\\.Download the .+? for a Faster \u0026 .+? Click here: https://bit\\.ly/.+",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "msisdn": {
+        "kind": "msisdn"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "tax": {
+        "kind": "other",
+        "note": "tax amount"
+      },
+      "time": {
+        "kind": "time"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "4f456164b21638507dc1026751c5a475c0cd9e765c5830a875e0c113d0bfe177": {
+    "fingerprint": "4f456164b21638507dc1026751c5a475c0cd9e765c5830a875e0c113d0bfe177",
+    "sender": "MobileMoney",
+    "pattern": "^Y'ello\\s+(?P\u003ccounterparty\u003e.+?)!\\s+XtraBalance\\s+lets\\s+you\\s+complete\\s+your\\s+transactions\\s+when\\s+you\\s+have\\s+insufficient\\s+funds\\.\\s+Dial\\s+\\*170#,\\s+5,\\s+3\\s+then\\s+4\\s+to\\s+activate\\s+XtraBalance\\s+today\\.",
+    "fields": {
+      "counterparty": {
+        "kind": "counterparty"
+      }
+    },
+    "direction": "info",
+    "version": 1
+  },
+  "50b0994c830434b4fc3e96f37416235b53d5456be98594f06c14016cff47dd35": {
+    "fingerprint": "50b0994c830434b4fc3e96f37416235b53d5456be98594f06c14016cff47dd35",
+    "sender": "ECOBANK",
+    "pattern": "^GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+Debited from ac \\*\\*\\*(?P\u003cnum\u003e\\d+)\\s+REF:(?P\u003cref\u003e\\S+)\\s+(?P\u003ccounterparty\u003e.+?)\\s+(?P\u003creference\u003e\\d+)\\s+US on\\s+(?P\u003cdate\u003e\\d{2}-[A-Z]{3}-\\d{2})\\.\\s+Your Available Balance is GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.\\s+NEVER Share your PIN/OTP/Card Details\\.",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "num": {
+        "kind": "other",
+        "note": "last 4 digits of account"
+      },
+      "ref": {
+        "kind": "reference"
+      },
+      "reference": {
+        "kind": "other",
+        "note": "transaction reference number"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "50ef514f5bc662779680144a6dad1334a5a5ab8d0d455fc68f25f21ce49f5b4a": {
+    "fingerprint": "50ef514f5bc662779680144a6dad1334a5a5ab8d0d455fc68f25f21ce49f5b4a",
+    "sender": "GTBank",
+    "pattern": "^Dear Customer,\\s+You have been missed\\.\\s+Just dial \\*(?P\u003cnum1\u003e\\d+)\\*(?P\u003cnum2\u003e\\d+)# or click (?P\u003curl\u003e[a-zA-Z0-9:/\\.]+) to reactivate your dormant account\\.\\s+Welcome back to (?P\u003cservice\u003e.+?)\\.$",
+    "fields": {
+      "num1": {
+        "kind": "other",
+        "note": "first part of USSD code"
+      },
+      "num2": {
+        "kind": "other",
+        "note": "second part of USSD code"
+      },
+      "service": {
+        "kind": "other",
+        "note": "service name"
+      },
+      "url": {
+        "kind": "other",
+        "note": "reactivation link"
+      }
+    },
+    "direction": "info",
+    "version": 1
+  },
+  "51ed80808bbe4acb85de618fd40294ed52d79ee8d9f1913a400639280b3130a9": {
+    "fingerprint": "51ed80808bbe4acb85de618fd40294ed52d79ee8d9f1913a400639280b3130a9",
+    "sender": "MobileMoney",
+    "pattern": "^Cash\\s+Out\\s+made\\s+for\\s+GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+to\\s+(?P\u003ccounterparty\u003e.+?)\\.\\s+Current\\s+Balance:\\s+GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s+Financial\\s+Transaction\\s+Id:\\s+(?P\u003creference\u003e\\d+)\\.\\s+Cash-out\\s+fee\\s+is\\s+charged\\s+automatically\\s+from\\s+your\\s+.+?\\s+wallet\\.\\s+Please\\s+do\\s+not\\s+pay\\s+any\\s+fees\\s+to\\s+the\\s+Agent\\.\\s+Thank\\s+you\\s+for\\s+using\\s+.+?\\.\\s+Fee\\s+charged:\\s+GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\.$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "529798629b112fe6bdcfbb456ba898103384cc5594a2a832136f4df6d1c6dd19": {
+    "fingerprint": "529798629b112fe6bdcfbb456ba898103384cc5594a2a832136f4df6d1c6dd19",
+    "sender": "ECOBANK",
+    "pattern": "^GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+Credited to ac \\*\\*\\*(?P\u003cnum\u003e\\d+)\\s+REF:(?P\u003creference\u003e[A-Z0-9]+)\\s+(?P\u003ccounterparty\u003e.+?)\\s+(?P\u003cmsisdn\u003e\\d+)\\s+on\\s+(?P\u003cdate\u003e\\d{2}-[A-Z]{3}-\\d{2})\\.\\s+Your Available Balance is GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.\\s+NEVER Share your PIN/OTP/Card Details\\.",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "msisdn": {
+        "kind": "msisdn"
+      },
+      "num": {
+        "kind": "other",
+        "note": "last 4 digits of account number"
+      },
+      "reference": {
         "kind": "reference"
       }
     },
     "direction": "credit",
     "version": 1
   },
-  "13442ac11c6118e22af295c682fc9791ee8cb8b63f9b68d5a09b62b95fc15857": {
-    "fingerprint": "13442ac11c6118e22af295c682fc9791ee8cb8b63f9b68d5a09b62b95fc15857",
+  "578c2918d1a9121d3d9c155cee84075a9896a8cee2b70ae6ba5e168aecacfa75": {
+    "fingerprint": "578c2918d1a9121d3d9c155cee84075a9896a8cee2b70ae6ba5e168aecacfa75",
+    "sender": "MobileMoney",
+    "pattern": "^Payment made for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\s*Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s*\\.\\s*Available Balance: GHS\\s*[0-9.,]+\\.\\s*Reference: Q\\.\\s*Transaction ID: (?P\u003creference\u003e\\d+)\\.\\s*Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s*Tax charged: (?P\u003ctax\u003e[0-9.,]+)\\.\\s*Download the .+? for a Faster \u0026 .+?\\.\\s*Click here: https://bit\\.ly/downloadMyMoMo",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "tax": {
+        "kind": "other",
+        "note": "tax amount"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "5a0a1353cc8ed522adad0ca167b19fcda21a978c50dde834b76770881a51a2a9": {
+    "fingerprint": "5a0a1353cc8ed522adad0ca167b19fcda21a978c50dde834b76770881a51a2a9",
+    "sender": "MobileMoney",
+    "pattern": "^Payment made for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\s*Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s*\\.\\s*Available Balance: GHS\\s*[0-9.,]+\\.\\s*Reference: Q\\.\\s*Transaction ID: (?P\u003creference\u003e\\d+)\\.\\s*Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s*Tax charged: (?P\u003ctax\u003e[0-9.,]+)\\.\\s*Download the .+? for a Faster \u0026 .+?\\.\\s*Click here: https://bit\\.ly/downloadMyMoMo",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "tax": {
+        "kind": "other",
+        "note": "tax amount"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "5a1393fde2d0e9e8974aac4df103c3c723c1923739a1a3e6e91bb71ad3aae607": {
+    "fingerprint": "5a1393fde2d0e9e8974aac4df103c3c723c1923739a1a3e6e91bb71ad3aae607",
+    "sender": "MobileMoney",
+    "pattern": "^Payment received for GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+from\\s+(?P\u003ccounterparty\u003e.+?)\\s+Current Balance:\\s*GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s+\\.\\s*Available Balance:\\s*GHS\\s*[0-9.,]+\\.\\s*Reference:\\s*(?P\u003creference\u003e\\d+)\\.\\s*Transaction ID:\\s*(?P\u003ctransaction_id\u003e\\d+)\\.\\s*TRANSACTION FEE:\\s*(?P\u003cfee\u003e[0-9.,]+)$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "transaction_id": {
+        "kind": "reference",
+        "note": "Transaction ID"
+      }
+    },
+    "direction": "credit",
+    "version": 1
+  },
+  "5edc1a71a1f2074f021ec18be69796196e1dd6cf602260080490bee803485824": {
+    "fingerprint": "5edc1a71a1f2074f021ec18be69796196e1dd6cf602260080490bee803485824",
+    "sender": "MobileMoney",
+    "pattern": "^Your payment of GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?) has been completed at (?P\u003cdate\u003e\\d{4}-\\d{2}-\\d{2})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2})\\.\\s*Your new balance:\\s*GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.\\s*Fee was GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s*Tax was GHS\\s*-\\.\\s*Reference:\\s*(?P\u003creference\u003e.+?),\\d+,[A-Z]\\..*",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "time": {
+        "kind": "time"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "5f2cf813358e0ae2314fba91d112443a1737ae907bc299c50df24cf33a770ea1": {
+    "fingerprint": "5f2cf813358e0ae2314fba91d112443a1737ae907bc299c50df24cf33a770ea1",
+    "sender": "MobileMoney",
+    "pattern": "^(?:.+?)DO NOT share this SMS\\.\\s+This OTP is required to access your wallet so keep it private\\.\\s+MTN staff will NEVER ask for it\\.\\s+Enter code :(?P\u003cotp\u003e\\d+) to complete your login\\.\\s*(?P\u003creferences\u003e.+)?$",
+    "fields": {
+      "otp": {
+        "kind": "other"
+      },
+      "references": {
+        "kind": "other",
+        "optional": true
+      }
+    },
+    "direction": "info",
+    "version": 1
+  },
+  "60e5ae83f504992dd8430d0534ba7c4b53b11fb47a74deded3194118d65d2cb1": {
+    "fingerprint": "60e5ae83f504992dd8430d0534ba7c4b53b11fb47a74deded3194118d65d2cb1",
+    "sender": "MobileMoney",
+    "pattern": "^Payment for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\.Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\. Transaction Id: (?P\u003creference\u003e\\d+)\\. Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+),Tax Charged [0-9]+\\.Download the .+? for a Faster \u0026 .+?\\. Click here: https://bit\\.ly/downloadMyMoMo$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "60e9c67c17c58973d09adbcfb35eb9e54766792ed16bde1706c3e3dfcdd575cb": {
+    "fingerprint": "60e9c67c17c58973d09adbcfb35eb9e54766792ed16bde1706c3e3dfcdd575cb",
+    "sender": "MobileMoney",
+    "pattern": "^Y'ello\\s+(?P\u003ccounterparty\u003e.+?),\\s+Good\\s+news!\\s+Enjoy\\s+FREE\\s+transactions\\s+on\\s+MyMoMo!\\s+Send\\s+money\\s+to\\s+friends\\s+\u0026\\s+family\\s+or\\s+pay\\s+merchants\\s+via\\s+the\\s+MyMoMo\\s+app\\s+with\\s+zero\\s+charges\\s+every\\s+weekend\\.\\s+Just\\s+MoMo\\s+it!$",
+    "fields": {
+      "counterparty": {
+        "kind": "other",
+        "note": "greeting/addressee"
+      }
+    },
+    "direction": "info",
+    "version": 1
+  },
+  "613ee60141a4d46b1917d3ea9e6bba0488fbaa8668a9a55b53fbf0f1675c2269": {
+    "fingerprint": "613ee60141a4d46b1917d3ea9e6bba0488fbaa8668a9a55b53fbf0f1675c2269",
+    "sender": "ECOBANK",
+    "pattern": "^GHS\\s*(?P\u003camount\u003e[0-9,]+\\.[0-9]{2})\\s+Debited from ac \\*\\*\\*(?P\u003cnum\u003e\\d+)\\s+REF:(?P\u003creference\u003e[A-Z0-9]+)\\s+(?P\u003ccounterparty\u003e.+?)\\s+(?P\u003ctxnid\u003e\\d+)\\s+US on\\s+(?P\u003cdate\u003e\\d{2}-[A-Z]{3}-\\d{2})\\.\\s+Your Available Balance is GHS\\s*(?P\u003cbalance\u003e[0-9,]+\\.[0-9]{2})\\.\\s+Keep your Password \u0026 PIN confidential\\.",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "num": {
+        "kind": "other",
+        "note": "last 4 digits of account"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "txnid": {
+        "kind": "other",
+        "note": "transaction ID"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "61c6ca82462bad2a7dfa9f76836ac57828840e139cf0797ba330c4a9555adac7": {
+    "fingerprint": "61c6ca82462bad2a7dfa9f76836ac57828840e139cf0797ba330c4a9555adac7",
+    "sender": "MobileMoney",
+    "pattern": "^Cash\\s+Out\\s+made\\s+for\\s+GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+to\\s+(?P\u003ccounterparty\u003e.+?)\\.\\s+Current\\s+Balance:\\s+GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s+Financial\\s+Transaction\\s+Id:\\s+(?P\u003creference\u003e\\d+)\\.\\s+Cash-out\\s+fee\\s+is\\s+charged\\s+automatically\\s+from\\s+your\\s+.+?\\s+wallet\\.\\s+Please\\s+do\\s+not\\s+pay\\s+any\\s+fees\\s+to\\s+the\\s+Agent\\.\\s+Thank\\s+you\\s+for\\s+using\\s+.+?\\.\\s+Fee\\s+charged:\\s+GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\.$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "61eb62567b72290d0a51a01238b5bd8215b54f0b6005b2b1060f92bbce1c1615": {
+    "fingerprint": "61eb62567b72290d0a51a01238b5bd8215b54f0b6005b2b1060f92bbce1c1615",
+    "sender": "MobileMoney",
+    "pattern": "^Your payment of GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?) has been completed at (?P\u003cdate\u003e\\d{4}-\\d{2}-\\d{2})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2})\\.\\s*Reference:\\s*(?P\u003creference\u003e\\d+)\\.\\s*Your new balance:\\s*GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.\\s*Fee was\\s*GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s*Tax charged:\\s*GHS(?P\u003ctax\u003e[0-9.,]+)\\.\\s*Financial Transaction Id:\\s*(?P\u003ctxn_id\u003e\\d+)\\.\\s*External Transaction Id:\\s*-\\.Download the MoMo App for a Faster \u0026 Easier Experience Click here:\\s*https://bit\\.ly/downloadMyMoMo",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "tax": {
+        "kind": "fee",
+        "note": "tax amount"
+      },
+      "time": {
+        "kind": "time"
+      },
+      "txn_id": {
+        "kind": "reference",
+        "note": "financial transaction id"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "67e1523ebde6e3fb8b484ea9d956578b4cb25d92fb62e18e77c2de3e2d36c07c": {
+    "fingerprint": "67e1523ebde6e3fb8b484ea9d956578b4cb25d92fb62e18e77c2de3e2d36c07c",
     "sender": "MobileMoney",
     "pattern": "^Your payment of GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?) has been completed at (?P\u003cdate\u003e\\d{4}-\\d{2}-\\d{2})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2})\\. Your new balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\. Fee was GHS\\s*(?P\u003cfee\u003e[0-9.,]+) Tax was GHS\\s*-\\. Reference: .+?,(?P\u003cmsisdn\u003e\\d+),\\d+\\. Financial Transaction Id: (?P\u003creference\u003e\\d+)\\. External Transaction Id: \\d+\\.Download the .+? for a Faster \u0026 .+? here: https://bit\\.ly/.+",
     "fields": {
@@ -63,26 +1059,33 @@
     "direction": "debit",
     "version": 1
   },
-  "2efb4b6070811e714f71a0dab0ad435210bc344610a370b9430e905805f0a4bb": {
-    "fingerprint": "2efb4b6070811e714f71a0dab0ad435210bc344610a370b9430e905805f0a4bb",
+  "68c085f5f156c940693640ee8d3c93e3effd986e319b60ac0058922e8ddff308": {
+    "fingerprint": "68c085f5f156c940693640ee8d3c93e3effd986e319b60ac0058922e8ddff308",
     "sender": "MobileMoney",
-    "pattern": "^Y'ello\\s+(?P\u003cname\u003e.+?)!\\s+This\\s+season\\s+of\\s+love,\\s+use\\s+the\\s+Kashme\\s+feature\\s+on\\s+the\\s+MyMoMo\\s+app\\s+to\\s+easily\\s+request\\s+MoMo\\s+from\\s+your\\s+loved\\s+ones\\.\\s+Whether\\s+it's\\s+from\\s+bae,\\s+boo,\\s+family\\s+or\\s+a\\s+friend,\\s+a\\s+little\\s+MoMo\\s+goes\\s+a\\s+long\\s+way\\.\\s+Click\\s+here\\s+https://mtnmymomo\\.onelink\\.me/XJOt/Kashme\\s+to\\s+download\\s+MyMoMo\\s+App\\s+now\\s+and\\s+start\\s+sharing\\s+the\\s+love!\\s+#JustMoMoIt!$",
+    "pattern": "^\u003c#\u003e\\s+DO\\s+NOT\\s+share\\s+this\\s+SMS\\.\\s+This\\s+OTP\\s+is\\s+required\\s+to\\s+access\\s+your\\s+wallet\\s+so\\s+keep\\s+it\\s+private\\.\\s+MTN\\s+staff\\s+will\\s+NEVER\\s+ask\\s+for\\s+it\\.\\s+Enter\\s+code\\s+:\\s*(?P\u003ccode\u003e\\d+)\\s+to\\s+complete\\s+your\\s+login\\.",
     "fields": {
-      "name": {
+      "code": {
         "kind": "other",
-        "note": "Customer name or greeting placeholder"
+        "note": "OTP code for wallet access"
       }
     },
     "direction": "info",
     "version": 1
   },
-  "4751e98cadd14830757c6ebe8505cd0e372eab2186b84913918d4e517b2d0498": {
-    "fingerprint": "4751e98cadd14830757c6ebe8505cd0e372eab2186b84913918d4e517b2d0498",
+  "6a3ce88b64bf778076b399e8bb13358cedabeeefc9ad2ade95c20c012bae60b7": {
+    "fingerprint": "6a3ce88b64bf778076b399e8bb13358cedabeeefc9ad2ade95c20c012bae60b7",
     "sender": "MobileMoney",
-    "pattern": "^Payment for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\.Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\. Transaction Id: (?P\u003creference\u003e\\d+)\\. Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+),Tax Charged [0-9]+\\.Download the .+? for a Faster \u0026 .+?\\. Click here: https://bit\\.ly/downloadMyMoMo$",
+    "pattern": "^Payment made for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\s+Current Balance:\\s+GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s+\\.\\s+Available Balance:\\s+GHS\\s*(?P\u003cavailable_balance\u003e[0-9.,]+)\\.\\s+Reference:\\s+(?P\u003creference\u003e\\S+)\\.\\s+Transaction ID:\\s+(?P\u003ctransaction_id\u003e\\d+)\\.\\s+Fee charged:\\s+GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s+Tax charged:\\s+(?P\u003ctax\u003e\\d+)\\.\\s+Download the\\s+(?P\u003capp_name\u003e.+?)\\s+for a Faster\\s+\u0026\\s+Easier Experience\\.\\s+Click here:\\s+(?P\u003clink\u003ehttps?://.+)$",
     "fields": {
       "amount": {
         "kind": "amount"
+      },
+      "app_name": {
+        "kind": "other"
+      },
+      "available_balance": {
+        "kind": "balance",
+        "optional": true
       },
       "balance": {
         "kind": "balance"
@@ -93,27 +1096,24 @@
       "fee": {
         "kind": "fee"
       },
+      "link": {
+        "kind": "other"
+      },
       "reference": {
+        "kind": "reference"
+      },
+      "tax": {
+        "kind": "other"
+      },
+      "transaction_id": {
         "kind": "reference"
       }
     },
     "direction": "debit",
     "version": 1
   },
-  "4f456164b21638507dc1026751c5a475c0cd9e765c5830a875e0c113d0bfe177": {
-    "fingerprint": "4f456164b21638507dc1026751c5a475c0cd9e765c5830a875e0c113d0bfe177",
-    "sender": "MobileMoney",
-    "pattern": "^Y'ello\\s+(?P\u003ccounterparty\u003e.+?)!\\s+XtraBalance\\s+lets\\s+you\\s+complete\\s+your\\s+transactions\\s+when\\s+you\\s+have\\s+insufficient\\s+funds\\.\\s+Dial\\s+\\*170#,\\s+5,\\s+3\\s+then\\s+4\\s+to\\s+activate\\s+XtraBalance\\s+today\\.",
-    "fields": {
-      "counterparty": {
-        "kind": "counterparty"
-      }
-    },
-    "direction": "info",
-    "version": 1
-  },
-  "51ed80808bbe4acb85de618fd40294ed52d79ee8d9f1913a400639280b3130a9": {
-    "fingerprint": "51ed80808bbe4acb85de618fd40294ed52d79ee8d9f1913a400639280b3130a9",
+  "6e3d57f993f23eda4dfb4f984a572da06e9769073fc4c4fe1a7678afb5dcd6ff": {
+    "fingerprint": "6e3d57f993f23eda4dfb4f984a572da06e9769073fc4c4fe1a7678afb5dcd6ff",
     "sender": "MobileMoney",
     "pattern": "^Cash\\s+Out\\s+made\\s+for\\s+GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+to\\s+(?P\u003ccounterparty\u003e.+?)\\.\\s+Current\\s+Balance:\\s+GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s+Financial\\s+Transaction\\s+Id:\\s+(?P\u003creference\u003e\\d+)\\.\\s+Cash-out\\s+fee\\s+is\\s+charged\\s+automatically\\s+from\\s+your\\s+.+?\\s+wallet\\.\\s+Please\\s+do\\s+not\\s+pay\\s+any\\s+fees\\s+to\\s+the\\s+Agent\\.\\s+Thank\\s+you\\s+for\\s+using\\s+.+?\\.\\s+Fee\\s+charged:\\s+GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\.$",
     "fields": {
@@ -134,54 +1134,6 @@
       }
     },
     "direction": "debit",
-    "version": 1
-  },
-  "54e40bb9e9d320ebe1b754ef9c949ff4754625f369342b71e7cb4e1c9ddb7846": {
-    "fingerprint": "54e40bb9e9d320ebe1b754ef9c949ff4754625f369342b71e7cb4e1c9ddb7846",
-    "sender": "MobileMoney",
-    "pattern": "Your payment of GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?) has been completed at (?P\u003cdate\u003e\\d{4}-\\d{2}-\\d{2})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2})\\.\\s*Reference:\\s*(?P\u003creference\u003e\\d+)\\.\\s*Your new balance:\\s*GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.\\s*Fee was\\s*GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s*Tax charged:\\s*GHS\\s*[0-9.,]+\\.\\s*Financial Transaction Id:\\s*(?P\u003ctransaction_id\u003e\\d+)\\..*",
-    "fields": {
-      "amount": {
-        "kind": "amount"
-      },
-      "balance": {
-        "kind": "balance"
-      },
-      "counterparty": {
-        "kind": "counterparty"
-      },
-      "date": {
-        "kind": "date"
-      },
-      "fee": {
-        "kind": "fee"
-      },
-      "reference": {
-        "kind": "reference"
-      },
-      "time": {
-        "kind": "time"
-      },
-      "transaction_id": {
-        "kind": "reference",
-        "optional": true,
-        "note": "Financial Transaction Id"
-      }
-    },
-    "direction": "debit",
-    "version": 1
-  },
-  "60e9c67c17c58973d09adbcfb35eb9e54766792ed16bde1706c3e3dfcdd575cb": {
-    "fingerprint": "60e9c67c17c58973d09adbcfb35eb9e54766792ed16bde1706c3e3dfcdd575cb",
-    "sender": "MobileMoney",
-    "pattern": "^Y'ello\\s+(?P\u003ccounterparty\u003e.+?),\\s+Good\\s+news!\\s+Enjoy\\s+FREE\\s+transactions\\s+on\\s+MyMoMo!\\s+Send\\s+money\\s+to\\s+friends\\s+\u0026\\s+family\\s+or\\s+pay\\s+merchants\\s+via\\s+the\\s+MyMoMo\\s+app\\s+with\\s+zero\\s+charges\\s+every\\s+weekend\\.\\s+Just\\s+MoMo\\s+it!$",
-    "fields": {
-      "counterparty": {
-        "kind": "other",
-        "note": "greeting/addressee"
-      }
-    },
-    "direction": "info",
     "version": 1
   },
   "6f9ba57d747360799897b0d7aab525425eee76b857d6cb25d6a756ff1d8059e5": {
@@ -207,6 +1159,60 @@
       "tax": {
         "kind": "other",
         "note": "tax amount"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "704ca9f6a95ec65be8039353380c2e1e7f5eb8c84bb14f926ffe9125160bb90e": {
+    "fingerprint": "704ca9f6a95ec65be8039353380c2e1e7f5eb8c84bb14f926ffe9125160bb90e",
+    "sender": "fidelity",
+    "pattern": "^Dear customer, you may use the pass-code (?P\u003cpasscode\u003e\\d+) to complete your transaction\\. This pass-code expires in (?P\u003cexpiry\u003e\\d+) minutes\\. Thank you\\.",
+    "fields": {
+      "expiry": {
+        "kind": "other",
+        "note": "expiry time in minutes"
+      },
+      "passcode": {
+        "kind": "other",
+        "note": "OTP passcode"
+      }
+    },
+    "direction": "info",
+    "version": 1
+  },
+  "74880848371058310aa582af9214c6c6c98f56284c6234120980fd554a277714": {
+    "fingerprint": "74880848371058310aa582af9214c6c6c98f56284c6234120980fd554a277714",
+    "sender": "MobileMoney",
+    "pattern": "^Payment\\s+made\\s+for\\s+GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+to\\s+(?P\u003ccounterparty\u003e.+?)\\.\\s+Current\\s+Balance:\\s+GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.\\s+Available\\s+Balance:\\s+GHS\\s*(?P\u003cavailable_balance\u003e[0-9.,]+)\\.\\s+Reference:\\s+(?P\u003creference\u003e\\d+)\\.\\s+Transaction\\s+ID:\\s+(?P\u003ctransaction_id\u003e\\d+)\\.\\s+Fee\\s+charged:\\s+GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s+TAX\\s+charged:\\s+GHS\\s*(?P\u003ctax\u003e[0-9.,]+)\\.$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "available_balance": {
+        "kind": "balance",
+        "optional": true,
+        "note": "Available balance; primary balance is Current Balance"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "tax": {
+        "kind": "fee",
+        "note": "Tax charged"
+      },
+      "transaction_id": {
+        "kind": "reference",
+        "note": "Transaction ID"
       }
     },
     "direction": "debit",
@@ -240,10 +1246,10 @@
     "direction": "debit",
     "version": 1
   },
-  "7fb83a44ea64c262a329da08219fd9fa54c988e836e50a8b7535287afee17a82": {
-    "fingerprint": "7fb83a44ea64c262a329da08219fd9fa54c988e836e50a8b7535287afee17a82",
+  "78074e8972430abf34a6721cc5408e70bbe97160edb384efe69a01aa6ae6ca64": {
+    "fingerprint": "78074e8972430abf34a6721cc5408e70bbe97160edb384efe69a01aa6ae6ca64",
     "sender": "MobileMoney",
-    "pattern": "^Payment made for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\s*Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s*\\.\\s*Available Balance: GHS\\s*[0-9.,]+\\.\\s*Reference: Q\\.\\s*Transaction ID: (?P\u003creference\u003e\\d+)\\.\\s*Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s*Tax charged: (?P\u003ctax\u003e[0-9.,]+)\\.\\s*Download the .+? for a Faster \u0026 .+?\\.\\s*Click here: https://bit\\.ly/downloadMyMoMo",
+    "pattern": "^Cash\\s+Out\\s+made\\s+for\\s+GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+to\\s+(?P\u003ccounterparty\u003e.+?)\\.\\s+Current\\s+Balance:\\s+GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s+Financial\\s+Transaction\\s+Id:\\s+(?P\u003creference\u003e\\d+)\\.\\s+Cash-out\\s+fee\\s+is\\s+charged\\s+automatically\\s+from\\s+your\\s+.+?\\s+wallet\\.\\s+Please\\s+do\\s+not\\s+pay\\s+any\\s+fees\\s+to\\s+the\\s+Agent\\.\\s+Thank\\s+you\\s+for\\s+using\\s+.+?\\.\\s+Fee\\s+charged:\\s+GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\.$",
     "fields": {
       "amount": {
         "kind": "amount"
@@ -259,17 +1265,169 @@
       },
       "reference": {
         "kind": "reference"
-      },
-      "tax": {
-        "kind": "other",
-        "note": "tax amount"
       }
     },
     "direction": "debit",
     "version": 1
   },
-  "87f6db1eae3e3e574466332756ac02f71c3772c4be5a41d1a54c71d8afd262b3": {
-    "fingerprint": "87f6db1eae3e3e574466332756ac02f71c3772c4be5a41d1a54c71d8afd262b3",
+  "79ab3bf491c31a3887bf49f4789a6f330872d6e6e363d07a3b66a1ba0e677ab1": {
+    "fingerprint": "79ab3bf491c31a3887bf49f4789a6f330872d6e6e363d07a3b66a1ba0e677ab1",
+    "sender": "MobileMoney",
+    "pattern": "^Your payment of GHS\\s*(?P\u003camount\u003e[0-9.,]+) to Ecobank has been completed at (?P\u003cdate\u003e\\d{4}-\\d{2}-\\d{2})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2})\\.\\s*Your new balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.\\s*Fee was GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s+Tax was GHS\\s*-\\.\\s*Reference:\\s*(?P\u003creference\u003e.+?)\\.\\s*Financial Transaction Id:\\s*(?P\u003cfinancial_txn_id\u003e\\d+)\\.\\s*External Transaction Id:\\s*(?P\u003cexternal_txn_id\u003e[A-Z0-9]+)\\.Download the MoMo App for a Faster \u0026 Easier Experience Click here:\\s*https://mtnmymomo\\.onelink\\.me/[A-Za-z0-9/]+",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "external_txn_id": {
+        "kind": "other",
+        "note": "External Transaction Id"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "financial_txn_id": {
+        "kind": "other",
+        "note": "Financial Transaction Id"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "time": {
+        "kind": "time"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "7ab29dbc985b3612b006c6f8f95bb58fe158822c9c563f72109ce64530774bef": {
+    "fingerprint": "7ab29dbc985b3612b006c6f8f95bb58fe158822c9c563f72109ce64530774bef",
+    "sender": "ECOBANK",
+    "pattern": "^GHS\\s*(?P\u003camount\u003e[0-9,]+\\.[0-9]{2})\\s+Debited from ac \\*\\*\\*(?P\u003cnum\u003e\\d+)\\s+REF:(?P\u003cref1\u003e[A-Za-z0-9]+)\\s+REF:(?P\u003cref2\u003e[A-Za-z0-9]+)\\s+VODAFONE_CASH\\s+MOBILE NO\\s+(?P\u003cmsisdn\u003e\\d+)\\s+on\\s+(?P\u003cdate\u003e\\d{2}-[A-Z]{3}-\\d{2})\\.\\s+Your\\s+Available\\s+Balance\\s+is\\s+GHS\\s*(?P\u003cbalance\u003e[0-9,]+\\.[0-9]{2})\\.\\s+Keep\\s+your\\s+Password\\s+\u0026\\s+PIN\\s+confidential\\.",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "msisdn": {
+        "kind": "msisdn"
+      },
+      "num": {
+        "kind": "other",
+        "note": "last 4 digits of account"
+      },
+      "ref1": {
+        "kind": "reference"
+      },
+      "ref2": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "7e79a32c6822850cbd8cd3733f5fce427b5bff58bac5e76a613501532ef6f926": {
+    "fingerprint": "7e79a32c6822850cbd8cd3733f5fce427b5bff58bac5e76a613501532ef6f926",
+    "sender": "ECOBANK",
+    "pattern": "^GHS\\s*(?P\u003camount\u003e[0-9,]+\\.[0-9]{2})\\s+Debited from ac \\*\\*\\*(?P\u003cnum\u003e\\d{4})\\s+REF:(?P\u003cref1\u003e\\S+)\\s+REF:(?P\u003cref2\u003e\\S+)\\s+(?P\u003ccounterparty\u003e.+?)\\s+MOBILE NO\\s+(?P\u003cmsisdn\u003e\\d+)\\s+on\\s+(?P\u003cdate\u003e\\d{2}-[A-Z]{3}-\\d{2})\\.\\s+Your Available Balance is GHS\\s*(?P\u003cbalance\u003e[0-9,]+\\.[0-9]{2})\\.\\s+Keep your Password \u0026 PIN confidential\\.",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "msisdn": {
+        "kind": "msisdn"
+      },
+      "num": {
+        "kind": "other",
+        "note": "last 4 digits of account"
+      },
+      "ref1": {
+        "kind": "reference"
+      },
+      "ref2": {
+        "kind": "other",
+        "note": "secondary reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "84218ea6c442e7091798963a2395d116c106c3ca759a4c89387c8e8ebbc6a86e": {
+    "fingerprint": "84218ea6c442e7091798963a2395d116c106c3ca759a4c89387c8e8ebbc6a86e",
+    "sender": "MobileMoney",
+    "pattern": "^Payment for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\.Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.\\s*Transaction Id: (?P\u003creference\u003e\\d+)\\.\\s*Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+),.+?Download the .+? for a Faster \u0026 .+?Experience\\.\\s*Click here: https://mtnmymomo\\.onelink\\.me/[^\\s]+",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "847d64ae7238476a34e5a2d63da5f527ba6e0eca0e430d57f090df171d22eac3": {
+    "fingerprint": "847d64ae7238476a34e5a2d63da5f527ba6e0eca0e430d57f090df171d22eac3",
+    "sender": "ECOBANK",
+    "pattern": "^GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+Credited to ac \\*\\*\\*(?P\u003cnum\u003e\\d+)\\s+REF:(?P\u003creference1\u003e[A-Za-z0-9]+)\\s+REF:(?P\u003creference2\u003e[A-Za-z0-9]+)\\s+B/O\\s+(?P\u003ccounterparty\u003e.+?)\\s+#\\s+on\\s+(?P\u003cdate\u003e\\d{2}-[A-Z]{3}-\\d{2})\\.\\s+Your Available Balance is GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.\\s+NEVER Share your PIN/OTP/Card Details\\.",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "num": {
+        "kind": "other"
+      },
+      "reference1": {
+        "kind": "reference"
+      },
+      "reference2": {
+        "kind": "reference",
+        "optional": true
+      }
+    },
+    "direction": "credit",
+    "version": 1
+  },
+  "8480b0e3c88514a952027d359a872afb3c2a1005274f386d64b3593212ae4ebc": {
+    "fingerprint": "8480b0e3c88514a952027d359a872afb3c2a1005274f386d64b3593212ae4ebc",
     "sender": "MobileMoney",
     "pattern": "^Y'ello\\.\\s+You have Paid\\s+GHS\\s+(?P\u003camount\u003e[0-9.,]+)\\s+to Merchant\\s+(?P\u003cmerchant_id\u003e\\d+)\\s+on your mobile money account at\\s+(?P\u003creference\u003e\\d+)\\.\\s+Message from sender:\\s+(?P\u003csender_id\u003e\\d+)\\.\\s+Your new balance:\\s+GHS\\s+(?P\u003cbalance\u003e[0-9.,]+)\\s+\\.\\s+Fee was\\s+GHS\\s+(?P\u003cfee\u003e[0-9.,]+)\\s+\\.\\s+(?P\u003ctransaction_label\u003e[^:]+):\\s+(?P\u003ctransaction_id\u003e\\d+)\\..*",
     "fields": {
@@ -305,6 +1463,30 @@
     "direction": "debit",
     "version": 1
   },
+  "8867f9ebd2df98a973cd8a73e80bdc53d4f30b0b6c5b598f84237c36f841f82b": {
+    "fingerprint": "8867f9ebd2df98a973cd8a73e80bdc53d4f30b0b6c5b598f84237c36f841f82b",
+    "sender": "MobileMoney",
+    "pattern": "^Cash\\s+Out\\s+made\\s+for\\s+GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+to\\s+(?P\u003ccounterparty\u003e.+?)\\.\\s+Current\\s+Balance:\\s+GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s+Financial\\s+Transaction\\s+Id:\\s+(?P\u003creference\u003e\\d+)\\.\\s+Cash-out\\s+fee\\s+is\\s+charged\\s+automatically\\s+from\\s+your\\s+.+?\\s+wallet\\.\\s+Please\\s+do\\s+not\\s+pay\\s+any\\s+fees\\s+to\\s+the\\s+Agent\\.\\s+Thank\\s+you\\s+for\\s+using\\s+.+?\\.\\s+Fee\\s+charged:\\s+GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\.$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
   "8c58c85b601b38f0b2ad25d4daa1a45fb8233c204e092aa956c06796cfe7416d": {
     "fingerprint": "8c58c85b601b38f0b2ad25d4daa1a45fb8233c204e092aa956c06796cfe7416d",
     "sender": "MobileMoney",
@@ -333,10 +1515,10 @@
     "direction": "debit",
     "version": 1
   },
-  "8e3107fe22df1e320075122159e29314bba1e319003ade01118a4c71a5f04d8f": {
-    "fingerprint": "8e3107fe22df1e320075122159e29314bba1e319003ade01118a4c71a5f04d8f",
+  "8e4efdfc3541f70ab303bb139bc6b08bcd9b9ab009e8dbe05c30b80363db322f": {
+    "fingerprint": "8e4efdfc3541f70ab303bb139bc6b08bcd9b9ab009e8dbe05c30b80363db322f",
     "sender": "MobileMoney",
-    "pattern": "^Payment received for GHS\\s*(?P\u003camount\u003e[0-9.,]+) from (?P\u003ccounterparty\u003e.+?)\\s*\\.\\s*Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s*\\.\\s*Available Balance: GHS\\s*[0-9.,]+\\.\\s*Reference: (?P\u003creference\u003e.+?)\\.\\s*Transaction ID: (?P\u003ctransaction_id\u003e\\d+)\\.\\s*TRANSACTION FEE: (?P\u003cfee\u003e[0-9.,]+)",
+    "pattern": "^Payment for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\.Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\. Transaction Id: (?P\u003creference\u003e\\d+)\\. Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+),Tax Charged [0-9]+\\.Download the .+? for a Faster \u0026 .+?\\. Click here: https://bit\\.ly/downloadMyMoMo$",
     "fields": {
       "amount": {
         "kind": "amount"
@@ -352,12 +1534,9 @@
       },
       "reference": {
         "kind": "reference"
-      },
-      "transaction_id": {
-        "kind": "other"
       }
     },
-    "direction": "credit",
+    "direction": "debit",
     "version": 1
   },
   "9219dde64d8e0d7e4387383a25cafdf1b54d585ac8544d9aebef961e4eee714f": {
@@ -388,10 +1567,177 @@
     "direction": "debit",
     "version": 1
   },
-  "9ff67d7f9ab00251746ac0a037dc9d9ba03739d90cd0a33fbac6d0dafdeee406": {
-    "fingerprint": "9ff67d7f9ab00251746ac0a037dc9d9ba03739d90cd0a33fbac6d0dafdeee406",
+  "992d55dc4502d01093e5ea3268863df1fe0111d79648da50f7d85ce1d633f359": {
+    "fingerprint": "992d55dc4502d01093e5ea3268863df1fe0111d79648da50f7d85ce1d633f359",
     "sender": "MobileMoney",
-    "pattern": "^Your payment of GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?) has been completed at (?P\u003cdate\u003e\\d{4}-\\d{2}-\\d{2})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2})\\. Your new balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\. Fee was GHS\\s*(?P\u003cfee\u003e[0-9.,]+) Tax was GHS\\s*(?P\u003ctax\u003e[0-9.,]+)\\. Reference: .+?,(?P\u003cmsisdn\u003e\\d+),Q\\. Financial Transaction Id: (?P\u003creference\u003e\\d+)\\. External Transaction Id: \\d+\\.Download the .+? for a Faster \u0026 .+? Click here: https://bit\\.ly/.+",
+    "pattern": "^Download myMoMo App now!\\s+Enjoy\\s+(?P\u003cname\u003e.+?)\\s+fees on transfers \u0026 merchant payments every weekend\\.\\s+Plus, get FREE 300MB upon download!\\s+https://mtnmymomo\\.onelink\\.me/[A-Za-z0-9]+/[A-Za-z0-9]+$",
+    "fields": {
+      "name": {
+        "kind": "other",
+        "note": "promotional message keyword or value"
+      }
+    },
+    "direction": "info",
+    "version": 1
+  },
+  "9cf6b5dc7839b8e7f7449430d7ee155f073325716db7e714527655308594b151": {
+    "fingerprint": "9cf6b5dc7839b8e7f7449430d7ee155f073325716db7e714527655308594b151",
+    "sender": "MobileMoney",
+    "pattern": "^Payment for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to Bills\\.INV\\s*\\.\\.\\.?Current Balance:\\s*GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.\\ Transaction Id:\\s*(?P\u003creference\u003e\\d+)\\.\\ Fee charged:\\s*GHS\\s*(?P\u003cfee\u003e[0-9.,]+),Tax Charged [0-9.,]+\\.Download the MoMo App for a Faster \u0026 Easier Experience\\.\\ Click here: https://mtnmymomo\\.onelink\\.me/[^\\s]+",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "a280e9961d1e40b0158070920b2beb2839e746f879842163ea990109d48b174b": {
+    "fingerprint": "a280e9961d1e40b0158070920b2beb2839e746f879842163ea990109d48b174b",
+    "sender": "MobileMoney",
+    "pattern": "^Payment made for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\s+Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s*\\.\\s*Available Balance: GHS\\s*[0-9.,]+\\.\\s*Reference: (?P\u003creference\u003e\\d+)\\.\\s*Transaction ID: \\d+\\.\\s*Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s*Tax charged: (?P\u003ctax\u003e[0-9.,]+)\\.\\s*Download the .+? for a Faster \u0026 .+?\\.\\s*Click here: https://bit\\.ly/downloadMyMoMo$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "tax": {
+        "kind": "other",
+        "note": "tax amount"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "a2cafb83fa5d4caf611a4ba21dd6f44f948f611a54abb2952835c66b440b9341": {
+    "fingerprint": "a2cafb83fa5d4caf611a4ba21dd6f44f948f611a54abb2952835c66b440b9341",
+    "sender": "ECOBANK",
+    "pattern": "^GHS\\s*(?P\u003camount\u003e[0-9,]+\\.[0-9]{2})\\s+Debited from ac \\*\\*\\*(?P\u003cnum\u003e\\d+)\\s+REF:(?P\u003cref1\u003e[A-Za-z0-9]+)\\s+REF:(?P\u003cref2\u003e[A-Za-z0-9]+)\\s+MTN_MOBILE_MONEY\\s+MOBILE NO\\s+(?P\u003cmsisdn\u003e\\d+)\\s+on\\s+(?P\u003cdate\u003e\\d{2}-[A-Z]{3}-\\d{2})\\.\\s+Your\\s+Available\\s+Balance\\s+is\\s+GHS\\s*(?P\u003cbalance\u003e[0-9,]+\\.[0-9]{2})\\.\\s+Keep\\s+your\\s+Password\\s+\u0026\\s+PIN\\s+confidential\\.",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "msisdn": {
+        "kind": "msisdn"
+      },
+      "num": {
+        "kind": "other",
+        "note": "last 4 digits of account"
+      },
+      "ref1": {
+        "kind": "reference",
+        "note": "primary transaction reference"
+      },
+      "ref2": {
+        "kind": "reference",
+        "note": "secondary reference code"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "a3bef88ddf682159f987c2be88eec9f0afcae014481725874504028959b0572c": {
+    "fingerprint": "a3bef88ddf682159f987c2be88eec9f0afcae014481725874504028959b0572c",
+    "sender": "MobileMoney",
+    "pattern": "^Payment received for GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+from\\s+(?P\u003ccounterparty\u003e.+?)\\s+ova\\s+Current Balance:\\s*GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s*\\.\\s*Available Balance:\\s*GHS\\s*[0-9.,]+\\s*\\.\\s*Reference:\\s*(?P\u003creference\u003e.+?)\\s*\\.\\s*Transaction ID:\\s*(?P\u003ctxid\u003e\\d+)\\s*\\.\\s*TRANSACTION FEE:\\s*(?P\u003cfee\u003e[0-9.,]+)",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "txid": {
+        "kind": "other",
+        "note": "transaction ID"
+      }
+    },
+    "direction": "credit",
+    "version": 1
+  },
+  "a55d95cbaa43992a8c24100241159a8c1cf7bc23a051b429a1f278b070ce3822": {
+    "fingerprint": "a55d95cbaa43992a8c24100241159a8c1cf7bc23a051b429a1f278b070ce3822",
+    "sender": "MobileMoney",
+    "pattern": "^Payment for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\.Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\. Transaction Id: (?P\u003creference\u003e\\d+)\\. Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+),Tax Charged [0-9]+\\.Download the .+? for a Faster \u0026 .+?\\. Click here: https://bit\\.ly/downloadMyMoMo$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "a81398193937b46fc4dede00071ef5a4c4f410d55cd5dc7344fa1424d2ceaff8": {
+    "fingerprint": "a81398193937b46fc4dede00071ef5a4c4f410d55cd5dc7344fa1424d2ceaff8",
+    "sender": "MobileMoney",
+    "pattern": "^Fund your wallet \u0026 recharge GHS\\s*(?P\u003camount\u003e[0-9.]+) for a bonus plus (?P\u003cbonus_minutes\u003e\\d+) FREE MTN minutes!\\s*Enjoy a (?P\u003cbonus_percent\u003e\\d+)% bonus only on the myMoMo App\\.\\s*Click here:\\s*https://mtnmymomo\\.onelink\\.me/[A-Za-z0-9]+/[A-Za-z0-9]+$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "bonus_minutes": {
+        "kind": "other",
+        "note": "promotional bonus minutes"
+      },
+      "bonus_percent": {
+        "kind": "other",
+        "note": "promotional bonus percentage"
+      }
+    },
+    "direction": "info",
+    "version": 1
+  },
+  "abd29f780033e6263e7f95a7e229adac92de2456ba7faea4e71720b50b92a4cd": {
+    "fingerprint": "abd29f780033e6263e7f95a7e229adac92de2456ba7faea4e71720b50b92a4cd",
+    "sender": "ECOBANK",
+    "pattern": "^GHS\\s*(?P\u003camount\u003e[0-9,]+\\.[0-9]{2})\\s+Debited from ac \\*\\*\\*(?P\u003cnum\u003e\\d+)\\s+REF:(?P\u003creference\u003e[A-Z0-9]+)\\s+(?P\u003ccounterparty\u003e.+?)\\s+on\\s+(?P\u003cdate\u003e\\d{2}-[A-Z]{3}-\\d{2})\\.\\s+Your Available Balance is GHS\\s*(?P\u003cbalance\u003e[0-9,]+\\.[0-9]{2})\\.\\s+Keep your Password \u0026 PIN confidential\\.",
     "fields": {
       "amount": {
         "kind": "amount"
@@ -405,21 +1751,12 @@
       "date": {
         "kind": "date"
       },
-      "fee": {
-        "kind": "fee"
-      },
-      "msisdn": {
-        "kind": "msisdn"
+      "num": {
+        "kind": "other",
+        "note": "last 4 digits of account"
       },
       "reference": {
         "kind": "reference"
-      },
-      "tax": {
-        "kind": "other",
-        "note": "tax amount"
-      },
-      "time": {
-        "kind": "time"
       }
     },
     "direction": "debit",
@@ -457,6 +1794,118 @@
     "direction": "debit",
     "version": 1
   },
+  "af2921fb699353fa81593fba3669b684ac40d622243bd83e7cca1fb96b4f78a9": {
+    "fingerprint": "af2921fb699353fa81593fba3669b684ac40d622243bd83e7cca1fb96b4f78a9",
+    "sender": "MobileMoney",
+    "pattern": "^Payment for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\.Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\. Transaction Id: (?P\u003creference\u003e\\d+)\\. Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+),Tax Charged [0-9]+\\.Download the .+? for a Faster \u0026 .+?\\. Click here: https://bit\\.ly/downloadMyMoMo$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "b319767bca2014eb814933643260517d70718fbfaa9fe1576d1279651ce5cdfb": {
+    "fingerprint": "b319767bca2014eb814933643260517d70718fbfaa9fe1576d1279651ce5cdfb",
+    "sender": "MobileMoney",
+    "pattern": "^Cash\\s+Out\\s+made\\s+for\\s+GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+to\\s+(?P\u003ccounterparty\u003e.+?)\\.\\s+Current\\s+Balance:\\s+GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s+Financial\\s+Transaction\\s+Id:\\s+(?P\u003creference\u003e\\d+)\\.\\s+Cash-out\\s+fee\\s+is\\s+charged\\s+automatically\\s+from\\s+your\\s+.+?\\s+wallet\\.\\s+Please\\s+do\\s+not\\s+pay\\s+any\\s+fees\\s+to\\s+the\\s+Agent\\.\\s+Thank\\s+you\\s+for\\s+using\\s+.+?\\.\\s+Fee\\s+charged:\\s+GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\.$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "b3bac8ffa07af3411111c94a9cfd925aaef18cac0d8c8b98089dec50ef50bad1": {
+    "fingerprint": "b3bac8ffa07af3411111c94a9cfd925aaef18cac0d8c8b98089dec50ef50bad1",
+    "sender": "MobileMoney",
+    "pattern": "^Your payment of GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?) has been completed at (?P\u003cdate\u003e\\d{4}-\\d{2}-\\d{2})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2})\\. Your new balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\. Fee was GHS\\s*(?P\u003cfee\u003e[0-9.,]+) Tax was GHS\\s*-\\. Reference: (?P\u003creference\u003e.+?),(?P\u003cmsisdn\u003e\\d+),.+",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "msisdn": {
+        "kind": "msisdn"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "time": {
+        "kind": "time"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "b823ac525ff038170608ca9d5906f255f288a2f1ccc1d5772766f2aa227f186c": {
+    "fingerprint": "b823ac525ff038170608ca9d5906f255f288a2f1ccc1d5772766f2aa227f186c",
+    "sender": "ECOBANK",
+    "pattern": "^GHS\\s+(?P\u003camount\u003e[0-9.,]+)\\s+Debited from ac \\*\\*\\*(?P\u003cnum\u003e\\d+)\\s+REF:(?P\u003cref1\u003e\\S+)\\s+REF:(?P\u003cref2\u003e\\S+)\\s+MTN_MOBILE_MONEY\\s+MOBILE NO\\s+(?P\u003cmsisdn\u003e\\d+)\\s+on\\s+(?P\u003cdate\u003e\\d{2}-\\w+-\\d{2})\\.\\s+Your Available Balance is GHS\\s+(?P\u003cbalance\u003e[0-9.,]+)\\.\\s+NEVER Share your PIN/OTP/Card Details\\.",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "msisdn": {
+        "kind": "msisdn"
+      },
+      "num": {
+        "kind": "other",
+        "note": "last 4 digits of account"
+      },
+      "ref1": {
+        "kind": "reference"
+      },
+      "ref2": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
   "b8e25f056885e6d1c10f150b28bc8b362ac0197f6e48dc1556202bf8fa176c4b": {
     "fingerprint": "b8e25f056885e6d1c10f150b28bc8b362ac0197f6e48dc1556202bf8fa176c4b",
     "sender": "MobileMoney",
@@ -472,6 +1921,38 @@
       }
     },
     "direction": "info",
+    "version": 1
+  },
+  "bb41022c6f1126498641981c18fc8874ddd82bf33a4e45bde18f22b0e112e439": {
+    "fingerprint": "bb41022c6f1126498641981c18fc8874ddd82bf33a4e45bde18f22b0e112e439",
+    "sender": "ECOBANK",
+    "pattern": "^GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+Debited from ac \\*{3}(?P\u003cnum\u003e\\d+)\\s+REF:(?P\u003cref1\u003e[A-Za-z0-9]+)\\s+CHARGE REF:(?P\u003cref2\u003e[A-Za-z0-9]+)\\s+MTN_MOBILE_MONEY\\s+MOBILE NO\\s+(?P\u003cmsisdn\u003e\\d+)\\s+on\\s+(?P\u003cdate\u003e\\d{2}-[A-Z]{3}-\\d{2})\\.\\s+Your Available Balance is GHS\\s+(?P\u003cbalance\u003e[0-9.,]+)\\.\\s+Keep your Password \u0026 PIN confidential\\.",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "msisdn": {
+        "kind": "msisdn"
+      },
+      "num": {
+        "kind": "other",
+        "note": "last 4 digits of account"
+      },
+      "ref1": {
+        "kind": "reference"
+      },
+      "ref2": {
+        "kind": "reference",
+        "optional": true
+      }
+    },
+    "direction": "debit",
     "version": 1
   },
   "becb84f2fd88e4bb7771383827f03916f53b41eacbb2693af6f097639a4be038": {
@@ -502,12 +1983,262 @@
     "direction": "debit",
     "version": 1
   },
+  "c05ce2aec32fdd442defec18202b45fbd5f4a1e93acfcc545e080791d8891222": {
+    "fingerprint": "c05ce2aec32fdd442defec18202b45fbd5f4a1e93acfcc545e080791d8891222",
+    "sender": "MobileMoney",
+    "pattern": "^Payment for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\.Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\. Transaction Id: (?P\u003creference\u003e\\d+)\\. Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+),Tax Charged [0-9]+\\.Download the .+? for a Faster \u0026 .+?\\. Click here: https://bit\\.ly/downloadMyMoMo$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "c7445dab6ae4db816460a1a93551db7406526e6e84c69728924384d6656951fd": {
+    "fingerprint": "c7445dab6ae4db816460a1a93551db7406526e6e84c69728924384d6656951fd",
+    "sender": "Fidelity",
+    "pattern": "^Debit Alert,\\s*Amount:\\s*GHS\\s*(?P\u003camount\u003e[0-9.,]+),\\s*Acct Num:\\s*(?P\u003creference\u003e[0-9x]+),\\s*Date:\\s*(?P\u003cdate\u003e\\d{2}-\\d{2}-\\d{4})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2}),\\s*Narration:\\s*(?P\u003cnarration\u003e.+?),\\s*Current bal:GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.?$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "narration": {
+        "kind": "other"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "time": {
+        "kind": "time"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
   "c7a6d957701db42a46ed243876378050422c4c86eecb5bb169742f42e804bdc8": {
     "fingerprint": "c7a6d957701db42a46ed243876378050422c4c86eecb5bb169742f42e804bdc8",
     "sender": "MobileMoney",
     "pattern": "^Y'ello\\s+(.+?),\\s+exciting news on\\s+(.+?)\\.\\s+Transfer money to family and friends or pay Merchants at ZERO charges every weekend using\\s+(.+?)\\.\\s+Click the link\\s+https://mtnmymomo\\.onelink\\.me/[a-zA-Z0-9]+/[a-zA-Z0-9]+\\s+to download the app and enjoy free transactions\\.\\s+Terms and Conditions apply\\.",
     "fields": {},
     "direction": "info",
+    "version": 1
+  },
+  "c8cfc4456c00412f8854b85d66c952a4c7cf7d58f140c54f8ee1d1817d02fe66": {
+    "fingerprint": "c8cfc4456c00412f8854b85d66c952a4c7cf7d58f140c54f8ee1d1817d02fe66",
+    "sender": "MobileMoney",
+    "pattern": "^Your payment of GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?) has been completed at (?P\u003cdate\u003e\\d{4}-\\d{2}-\\d{2})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2})\\. Your new balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\. Fee was GHS\\s*(?P\u003cfee\u003e[0-9.,]+) Tax was GHS\\s*-\\. Reference: .+?,(?P\u003cmsisdn\u003e\\d+),\\d+\\. Financial Transaction Id: (?P\u003creference\u003e\\d+)\\. External Transaction Id: \\d+\\.Download the .+? for a Faster \u0026 .+? here: https://bit\\.ly/.+",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "msisdn": {
+        "kind": "msisdn"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "time": {
+        "kind": "time"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "ca0e7d2102af279bba5225efc269e1b09446471bf22634b304269d6bb053a6d4": {
+    "fingerprint": "ca0e7d2102af279bba5225efc269e1b09446471bf22634b304269d6bb053a6d4",
+    "sender": "MobileMoney",
+    "pattern": "^Cash\\s+Out\\s+made\\s+for\\s+GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+to\\s+(?P\u003ccounterparty\u003e.+?)\\.\\s+Current\\s+Balance:\\s+GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s+Financial\\s+Transaction\\s+Id:\\s+(?P\u003creference\u003e\\d+)\\.\\s+Cash-out\\s+fee\\s+is\\s+charged\\s+automatically\\s+from\\s+your\\s+.+?\\s+wallet\\.\\s+Please\\s+do\\s+not\\s+pay\\s+any\\s+fees\\s+to\\s+the\\s+Agent\\.\\s+Thank\\s+you\\s+for\\s+using\\s+.+?\\.\\s+Fee\\s+charged:\\s+GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\.$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "cae2dff54bd4c319ac47282395146a3d0c02cca88fc2de5d66e68a9e89d392b6": {
+    "fingerprint": "cae2dff54bd4c319ac47282395146a3d0c02cca88fc2de5d66e68a9e89d392b6",
+    "sender": "MobileMoney",
+    "pattern": "^FREE\\s+300MB!\\s+Download\\s+the\\s+(?P\u003cname\u003e.+?)\\s+and\\s+send\\s+money,\\s+pay\\s+bills,\\s+or\\s+buy\\s+airtime/data\\s+to\\s+enjoy\\s+FREE\\s+300MB!\\s+Click\\s+to\\s+download:\\s+https://mtnmymomo\\.onelink\\.me/[A-Za-z0-9]+/[A-Za-z0-9]+$",
+    "fields": {
+      "name": {
+        "kind": "other",
+        "note": "promotional app name"
+      }
+    },
+    "direction": "info",
+    "version": 1
+  },
+  "ccea1146485e47b645c582279558c292262ca9ed6a23e77acfadb1e3f56d17ac": {
+    "fingerprint": "ccea1146485e47b645c582279558c292262ca9ed6a23e77acfadb1e3f56d17ac",
+    "sender": "MobileMoney",
+    "pattern": "^Download\\s+MoMoApp\\s+now!\\s+Enjoy\\s+ZERO\\s+fees\\s+on\\s+transfers\\s+\u0026\\s+merchant\\s+payments\\s+every\\s+weekend\\.\\s+Plus,\\s+get\\s+FREE\\s+300MB\\s+upon\\s+download!\\s+https://mtnmymomo\\.onelink\\.me/[A-Za-z0-9]+/[A-Za-z0-9]+$",
+    "fields": {},
+    "direction": "info",
+    "version": 1
+  },
+  "d0b477451fab71a46b66d4cee36f57dcda71d8edcae486890f0cef8fe53fdf4e": {
+    "fingerprint": "d0b477451fab71a46b66d4cee36f57dcda71d8edcae486890f0cef8fe53fdf4e",
+    "sender": "MobileMoney",
+    "pattern": "^Payment made for GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+to\\s+(?P\u003ccounterparty\u003e.+?)\\s+Current Balance:\\s*GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s*\\.\\s*Available Balance:\\s*GHS\\s*[0-9.,]+\\.\\s*Reference:\\s*(?P\u003creference\u003e.+?)\\.\\s*Transaction ID:\\s*(?P\u003ctransactionid\u003e\\d+)\\.\\s*Fee charged:\\s*GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s+Tax charged:\\s*(?P\u003ctax\u003e\\d+)\\.\\s*Download the .+? for a Faster \u0026 .+?\\.\\s*Click here:\\s*https://mtnmymomo\\.onelink\\.me/[^\\s]+",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "tax": {
+        "kind": "other"
+      },
+      "transactionid": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "d41c2b5e72b155ddc51ae90e6eac0413a2a4319b096e57ac25ec3bd4bc119743": {
+    "fingerprint": "d41c2b5e72b155ddc51ae90e6eac0413a2a4319b096e57ac25ec3bd4bc119743",
+    "sender": "MobileMoney",
+    "pattern": "^Hello,\\s+The requested link to account:\\s+(?P\u003creference\u003e\\d+)\\s+at\\s+OPSWALLET-PERSONAL\\s+has been added\\.",
+    "fields": {
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "info",
+    "version": 1
+  },
+  "d4a06162572deeceac032079d939976a3cd89ad6a38bca19b3e04eba943e4174": {
+    "fingerprint": "d4a06162572deeceac032079d939976a3cd89ad6a38bca19b3e04eba943e4174",
+    "sender": "MobileMoney",
+    "pattern": "Your payment of GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?) has been completed at (?P\u003cdate\u003e\\d{4}-\\d{2}-\\d{2})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2})\\.\\s*Reference:\\s*(?P\u003creference\u003e\\d+)\\.\\s*Your new balance:\\s*GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.\\s*Fee was\\s*GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s*Tax charged:\\s*GHS\\s*[0-9.,]+\\.\\s*Financial Transaction Id:\\s*(?P\u003ctransaction_id\u003e\\d+)\\..*",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "time": {
+        "kind": "time"
+      },
+      "transaction_id": {
+        "kind": "reference",
+        "optional": true,
+        "note": "Financial Transaction Id"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "d6a8c171a0a3ad05b270615de8903343a30d488c321995db292cb2dd48f04385": {
+    "fingerprint": "d6a8c171a0a3ad05b270615de8903343a30d488c321995db292cb2dd48f04385",
+    "sender": "MobileMoney",
+    "pattern": "^Cash\\ In\\ received\\ for\\ GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\ from\\ (?P\u003ccounterparty\u003e.+?)\\.\\s*Current\\ Balance\\ GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\ Available\\ Balance\\ GHS\\s*(?P\u003cavailable_balance\u003e[0-9.,]+)\\.\\s*Transaction\\ ID:\\s*(?P\u003creference\u003e\\d+)\\.\\s*Fee\\ charged:\\s*GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\.\\s*Cash\\ in\\ \\(Deposit\\)\\ is\\ a\\ free\\ transaction\\ on\\ .+?\\.\\s*Please\\ do\\ not\\ pay\\ any\\ fees\\ for\\ it\\.",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "available_balance": {
+        "kind": "balance",
+        "optional": true,
+        "note": "Secondary balance field"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "credit",
+    "version": 1
+  },
+  "d87af1eff0555c3dc17cc6285603e5a4b9ad361116e3a1c1bb9024f22d50ded4": {
+    "fingerprint": "d87af1eff0555c3dc17cc6285603e5a4b9ad361116e3a1c1bb9024f22d50ded4",
+    "sender": "MobileMoney",
+    "pattern": "^Your preapproval with identity (?P\u003creference\u003e\\d+) was canceled\\. TRANSACTION FEE IS (?P\u003cfee\u003e[0-9.,]+)",
+    "fields": {
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "fee",
     "version": 1
   },
   "d8dc728f8096fa03c2539176d5d5fa3ea58cc358d35b02dcb955fafef0046c47": {
@@ -542,6 +2273,177 @@
       }
     },
     "direction": "info",
+    "version": 1
+  },
+  "dc747ed6d6f4d2f2106ca375da7bec4c9fe62b58eb739ccfe0276956d70da2ac": {
+    "fingerprint": "dc747ed6d6f4d2f2106ca375da7bec4c9fe62b58eb739ccfe0276956d70da2ac",
+    "sender": "MobileMoney",
+    "pattern": "^Payment made for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\s*Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s*\\.\\s*Available Balance: GHS\\s*[0-9.,]+\\.\\s*Reference:\\s*(?P\u003creference\u003e\\S+)\\.\\s*Transaction ID:\\s*(?P\u003ctxid\u003e\\d+)\\.\\s*Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s*Tax charged:\\s*(?P\u003ctax\u003e\\d+)\\.\\s*Download the .+? for a Faster \u0026 .+?\\.\\s*Click here: https://bit\\.ly/downloadMyMoMo$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "tax": {
+        "kind": "other",
+        "note": "Tax charged"
+      },
+      "txid": {
+        "kind": "reference",
+        "note": "Transaction ID"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "dce21d279dae06f29346f3f509a1f13bbc1a74e81a5f5104b8728dc7290cbff9": {
+    "fingerprint": "dce21d279dae06f29346f3f509a1f13bbc1a74e81a5f5104b8728dc7290cbff9",
+    "sender": "MobileMoney",
+    "pattern": "^Payment received for GHS\\s*(?P\u003camount\u003e[0-9.,]+) from Credit\\.(?P\u003ccounterparty\u003e.+?)Current Balance:\\s*GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s*\\.\\s*Available Balance:\\s*GHS\\s*[0-9.,]+\\s*\\.\\s*Reference:\\s*(?P\u003creference\u003e.+?)\\.\\s*Transaction ID:\\s*(?P\u003ctxn_id\u003e\\d+)\\.\\s*TRANSACTION FEE:\\s*(?P\u003cfee\u003e[0-9.,]+)$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "txn_id": {
+        "kind": "other",
+        "note": "Transaction ID"
+      }
+    },
+    "direction": "credit",
+    "version": 1
+  },
+  "dec6eeea7671a3dc8353cf98f2531add99c3d204b32c9e6de85ea68d05b2595d": {
+    "fingerprint": "dec6eeea7671a3dc8353cf98f2531add99c3d204b32c9e6de85ea68d05b2595d",
+    "sender": "MobileMoney",
+    "pattern": "^Payment received for GHS\\s*(?P\u003camount\u003e[0-9.,]+) from (?P\u003ccounterparty\u003e.+?)\\s+Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s*\\.\\s*Available Balance: GHS\\s*(?P\u003cavailable_balance\u003e[0-9.,]+)\\.\\s*Reference: .+?,(?P\u003creference\u003e[0-9x]+), from .+?\\.\\s*Transaction ID: (?P\u003ctransaction_id\u003e\\d+)\\.\\s*TRANSACTION FEE:\\s*(?P\u003cfee\u003e[0-9.,]+)$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "available_balance": {
+        "kind": "balance",
+        "optional": true
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "transaction_id": {
+        "kind": "reference"
+      }
+    },
+    "direction": "credit",
+    "version": 1
+  },
+  "e1f6c1538249eddcadc2ce10d8279eabffdd18ac82a5ce02346b112d1199507d": {
+    "fingerprint": "e1f6c1538249eddcadc2ce10d8279eabffdd18ac82a5ce02346b112d1199507d",
+    "sender": "MobileMoney",
+    "pattern": "^Payment for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\.Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\. Transaction Id: (?P\u003creference\u003e\\d+)\\. Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+),Tax Charged [0-9]+\\.Download the .+? for a Faster \u0026 .+?\\. Click here: https://bit\\.ly/downloadMyMoMo$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "e3584b9a7d53141786710d75d171eb2157f3cd7778f514028719290354f9ab47": {
+    "fingerprint": "e3584b9a7d53141786710d75d171eb2157f3cd7778f514028719290354f9ab47",
+    "sender": "MobileMoney",
+    "pattern": "^Cash\\s+Out\\s+made\\s+for\\s+GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+to\\s+(?P\u003ccounterparty\u003e.+?)\\.\\s+Current\\s+Balance:\\s+GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s+Financial\\s+Transaction\\s+Id:\\s+(?P\u003creference\u003e\\d+)\\.\\s+Cash-out\\s+fee\\s+is\\s+charged\\s+automatically\\s+from\\s+your\\s+.+?\\s+wallet\\.\\s+Please\\s+do\\s+not\\s+pay\\s+any\\s+fees\\s+to\\s+the\\s+Agent\\.\\s+Thank\\s+you\\s+for\\s+using\\s+.+?\\.\\s+Fee\\s+charged:\\s+GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\.$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "e397a14eea9fc39cc77c29561229cfb4d27eb0a7193d8dbd71f892c1f2dd626c": {
+    "fingerprint": "e397a14eea9fc39cc77c29561229cfb4d27eb0a7193d8dbd71f892c1f2dd626c",
+    "sender": "ECOBANK",
+    "pattern": "GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+Debited from ac \\*\\*\\*(?P\u003cnum\u003e\\d+)\\s+REF:(?P\u003creference1\u003e[A-Za-z0-9]+)\\s+REF:(?P\u003creference2\u003e[A-Za-z0-9]+)\\s+(?P\u003ccounterparty\u003e.+?)\\s+#\\s+on\\s+(?P\u003cdate\u003e\\d{2}-[A-Z]{3}-\\d{2})\\.\\s+Your Available Balance is GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.\\s+NEVER Share your PIN/OTP/Card Details\\.",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "num": {
+        "kind": "other",
+        "note": "last 4 digits of account"
+      },
+      "reference1": {
+        "kind": "reference"
+      },
+      "reference2": {
+        "kind": "reference",
+        "optional": true
+      }
+    },
+    "direction": "debit",
     "version": 1
   },
   "e4afd3dcecdd03610db257fe6189761302040ad41165c95cec8750245a7e4f7b": {
@@ -589,6 +2491,78 @@
     "direction": "info",
     "version": 1
   },
+  "e6cb698f0f55ae77d8ddb8e53752393f62f1c13c0dd3dedc8210630131f2769b": {
+    "fingerprint": "e6cb698f0f55ae77d8ddb8e53752393f62f1c13c0dd3dedc8210630131f2769b",
+    "sender": "MobileMoney",
+    "pattern": "^Payment for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\.Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\. Transaction Id: (?P\u003creference\u003e\\d+)\\. Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+),Tax Charged [0-9]+\\.Download the .+? for a Faster \u0026 .+?\\. Click here: https://bit\\.ly/downloadMyMoMo$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "e7bdfbe1df1aa3dbfb05ee2036a159c9477c36e31513c46270edf798f7e56873": {
+    "fingerprint": "e7bdfbe1df1aa3dbfb05ee2036a159c9477c36e31513c46270edf798f7e56873",
+    "sender": "MobileMoney",
+    "pattern": "^Cash\\s+Out\\s+made\\s+for\\s+GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+to\\s+(?P\u003ccounterparty\u003e.+?)\\.\\s+Current\\s+Balance:\\s+GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s+Financial\\s+Transaction\\s+Id:\\s+(?P\u003creference\u003e\\d+)\\.\\s+Cash-out\\s+fee\\s+is\\s+charged\\s+automatically\\s+from\\s+your\\s+.+?\\s+wallet\\.\\s+Please\\s+do\\s+not\\s+pay\\s+any\\s+fees\\s+to\\s+the\\s+Agent\\.\\s+Thank\\s+you\\s+for\\s+using\\s+.+?\\.\\s+Fee\\s+charged:\\s+GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\.$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "e84d29552d993e7097fb9ceab24d987ba2c4c2d7c968f18da4936cdfa1a60821": {
+    "fingerprint": "e84d29552d993e7097fb9ceab24d987ba2c4c2d7c968f18da4936cdfa1a60821",
+    "sender": "MobileMoney",
+    "pattern": "^Cash\\s+Out\\s+made\\s+for\\s+GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+to\\s+(?P\u003ccounterparty\u003e.+?)\\.\\s+Current\\s+Balance:\\s+GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s+Financial\\s+Transaction\\s+Id:\\s+(?P\u003creference\u003e\\d+)\\.\\s+Cash-out\\s+fee\\s+is\\s+charged\\s+automatically\\s+from\\s+your\\s+.+?\\s+wallet\\.\\s+Please\\s+do\\s+not\\s+pay\\s+any\\s+fees\\s+to\\s+the\\s+Agent\\.\\s+Thank\\s+you\\s+for\\s+using\\s+.+?\\.\\s+Fee\\s+charged:\\s+GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\.$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
   "edc558e49b9632d53097c2aff7a989e112628e3d132050fc1dbeaf5714023c33": {
     "fingerprint": "edc558e49b9632d53097c2aff7a989e112628e3d132050fc1dbeaf5714023c33",
     "sender": "MobileMoney",
@@ -633,6 +2607,117 @@
       }
     },
     "direction": "info",
+    "version": 1
+  },
+  "ee41a772add92c2d0aa1a73446581acc1c1acd4f7ddaf23f36996575bbf72d07": {
+    "fingerprint": "ee41a772add92c2d0aa1a73446581acc1c1acd4f7ddaf23f36996575bbf72d07",
+    "sender": "MobileMoney",
+    "pattern": "^Payment made for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\s*Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s*\\.\\s*Available Balance: GHS\\s*[0-9.,]+\\.\\s*Reference: Q\\.\\s*Transaction ID: (?P\u003creference\u003e\\d+)\\.\\s*Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s*Tax charged: (?P\u003ctax\u003e[0-9.,]+)\\.\\s*Download the .+? for a Faster \u0026 .+?\\.\\s*Click here: https://bit\\.ly/downloadMyMoMo",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "tax": {
+        "kind": "other",
+        "note": "tax amount"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "ef3d54a2339b63ba7d4ff1d5b1292342efeb5be8e7d9981fd5841c83fadff654": {
+    "fingerprint": "ef3d54a2339b63ba7d4ff1d5b1292342efeb5be8e7d9981fd5841c83fadff654",
+    "sender": "MobileMoney",
+    "pattern": "^FREE\\s+300MB!\\s+Use\\s+the\\s+MoMo\\s+App\\s+for\\s+your\\s+transfers,\\s+airtime,\\s+or\\s+bills\\s+and\\s+claim\\s+your\\s+bonus\\.\\s+Life\\s+is\\s+easier\\s+on\\s+the\\s+App!\\s+Access\\s+now:\\s+https://mtnmymomo\\.onelink\\.me/[A-Za-z0-9]+/[A-Za-z0-9]+$",
+    "fields": {},
+    "direction": "info",
+    "version": 1
+  },
+  "f368bedf0fd65934743ba6ab32cf7f4a1ab20df81ee31a7e07724b0b93da07cb": {
+    "fingerprint": "f368bedf0fd65934743ba6ab32cf7f4a1ab20df81ee31a7e07724b0b93da07cb",
+    "sender": "Fidelity",
+    "pattern": "^Debit Alert,\\s+Amount: GHS\\s*(?P\u003camount\u003e[0-9.,]+),\\s+Acct Num: (?P\u003creference\u003e[0-9x]+),\\s+Date: (?P\u003cdate\u003e\\d{2}-\\d{2}-\\d{4})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2}),\\s+Narration: (?P\u003ccounterparty\u003e.+?),\\s+Current bal:GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "time": {
+        "kind": "time"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "fd70e03f2059e33bce8759f475c85c3d5b63026c5fdd6d55d2c2cd6a32ecdb2d": {
+    "fingerprint": "fd70e03f2059e33bce8759f475c85c3d5b63026c5fdd6d55d2c2cd6a32ecdb2d",
+    "sender": "MobileMoney",
+    "pattern": "^Payment for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\.Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\. Transaction Id: (?P\u003creference\u003e\\d+)\\. Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+),Tax Charged [0-9]+\\.Download the .+? for a Faster \u0026 .+?\\. Click here: https://bit\\.ly/downloadMyMoMo$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
+  "ff3ca9c31cd82ee5d01ee6d694e5e096454df4e3e59785a7b4ea113a1b10566a": {
+    "fingerprint": "ff3ca9c31cd82ee5d01ee6d694e5e096454df4e3e59785a7b4ea113a1b10566a",
+    "sender": "MobileMoney",
+    "pattern": "^Payment for GHS\\s*(?P\u003camount\u003e[0-9.,]+) to (?P\u003ccounterparty\u003e.+?)\\.Current Balance: GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\. Transaction Id: (?P\u003creference\u003e\\d+)\\. Fee charged: GHS\\s*(?P\u003cfee\u003e[0-9.,]+),Tax Charged [0-9]+\\.Download the .+? for a Faster \u0026 .+?\\. Click here: https://bit\\.ly/downloadMyMoMo$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      }
+    },
+    "direction": "debit",
     "version": 1
   }
 }
