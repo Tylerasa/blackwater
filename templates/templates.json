@@ -212,6 +212,34 @@
     "direction": "debit",
     "version": 1
   },
+  "765b2e11b1e4bed0b60007c0e18e077384ca0861bf3901eafef86c033cc66877": {
+    "fingerprint": "765b2e11b1e4bed0b60007c0e18e077384ca0861bf3901eafef86c033cc66877",
+    "sender": "MobileMoney",
+    "pattern": "^Payment\\s+made\\s+for\\s+GHS\\s*(?P\u003camount\u003e[0-9.,]+)\\s+to\\s+(?P\u003ccounterparty\u003e.+?)\\s+Current\\s+Balance:\\s+GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\s+\\.\\s+Available\\s+Balance:\\s+GHS\\s*[0-9.,]+\\.\\s+Reference:\\s+\\.\\s+Transaction\\s+ID:\\s+(?P\u003creference\u003e\\d+)\\.\\s+Fee\\s+charged:\\s+GHS\\s*(?P\u003cfee\u003e[0-9.,]+)\\s+Tax\\s+charged:\\s+(?P\u003ctax\u003e\\d+)\\.\\s+Download\\s+the\\s+MoMo\\s+App\\s+for\\s+a\\s+Faster\\s+\u0026\\s+Easier\\s+Experience\\.\\s+Click\\s+here:\\s+https://mtnmymomo\\.onelink\\.me/\\w+/\\w+$",
+    "fields": {
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "counterparty": {
+        "kind": "counterparty"
+      },
+      "fee": {
+        "kind": "fee"
+      },
+      "reference": {
+        "kind": "reference"
+      },
+      "tax": {
+        "kind": "other",
+        "note": "tax amount"
+      }
+    },
+    "direction": "debit",
+    "version": 1
+  },
   "7fb83a44ea64c262a329da08219fd9fa54c988e836e50a8b7535287afee17a82": {
     "fingerprint": "7fb83a44ea64c262a329da08219fd9fa54c988e836e50a8b7535287afee17a82",
     "sender": "MobileMoney",
