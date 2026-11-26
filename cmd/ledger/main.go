@@ -5,7 +5,8 @@
 //	ledger generate --input dump.[xml|txt]   # LLM: create specs for unseen fingerprints
 //
 // analyse and parse are pure, offline, and read-only. generate is the only
-// command that touches the network — it needs ANTHROPIC_API_KEY.
+// command that touches the network — it reaches Claude through the local
+// Claude Code CLI by default, or the API with ANTHROPIC_API_KEY.
 package main
 
 import (

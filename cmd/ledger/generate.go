@@ -27,24 +27,27 @@ func newGenerateCmd() *cobra.Command {
 		yes         bool
 		targetFP    string
 		maxAttempts int
+		llm         string
 	)
 	cmd := &cobra.Command{
 		Use:   "generate",
 		Short: "Generate parsing specs for unseen fingerprints via Claude",
 		Long: `generate finds every fingerprint in the dump that is NOT yet in the
 templates cache, picks one sample body per fingerprint, sends the skeleton +
-sample to the Claude API, validates the returned spec against the sample, and
-saves it to templates.json.
+sample to Claude, validates the returned spec against the sample, and saves
+it to templates.json.
 
-Each unseen fingerprint costs one API call (or a small number if retries are
+Each unseen fingerprint costs one Claude request (or a small number if retries are
 needed). Templates cached from previous runs are skipped for free.
 
 Pass --db instead of --input to work from a ledger DB's pending queue: the
 messages ` + "`ledger serve`" + ` or ` + "`ledger ingest`" + ` could not parse yet. Afterwards,
 ` + "`ledger ingest --pending --db <db>`" + ` stores them.
 
-Requires ANTHROPIC_API_KEY. Model defaults to Claude Haiku 4.5; override
-with LEDGER_MODEL if you want Sonnet or Opus.`,
+By default it reaches Claude through the Claude Code CLI on this machine,
+using the Claude plan you are logged in with. --llm api (or LEDGER_LLM=api)
+uses the API with ANTHROPIC_API_KEY instead. Model defaults to Claude Haiku
+4.5; override with LEDGER_MODEL if you want Sonnet or Opus.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runGenerate(cmd.Context(), cmd.OutOrStdout(), generateOpts{
 				input:       input,
@@ -56,6 +59,7 @@ with LEDGER_MODEL if you want Sonnet or Opus.`,
 				assumeYes:   yes,
 				targetFP:    targetFP,
 				maxAttempts: maxAttempts,
+				llm:         llm,
 			})
 		},
 	}
@@ -68,6 +72,7 @@ with LEDGER_MODEL if you want Sonnet or Opus.`,
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "skip the pre-flight confirmation prompt")
 	cmd.Flags().StringVar(&targetFP, "fingerprint", "", "only generate for this specific fingerprint (hash prefix ok)")
 	cmd.Flags().IntVar(&maxAttempts, "max-attempts", 3, "retry limit per template")
+	cmd.Flags().StringVar(&llm, "llm", defaultLLM(), "how to reach Claude: claude-code (your logged-in plan) or api (ANTHROPIC_API_KEY)")
 	return cmd
 }
 
@@ -81,6 +86,7 @@ type generateOpts struct {
 	assumeYes   bool
 	targetFP    string
 	maxAttempts int
+	llm         string
 }
 
 // candidate is one unseen fingerprint waiting for a spec.
@@ -103,11 +109,11 @@ func runGenerate(ctx context.Context, w io.Writer, o generateOpts) error {
 	if err != nil {
 		return err
 	}
-	client, err := spec.NewAnthropicClient()
+	client, desc, err := newSpecClient(o.llm)
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(w, "model: %s\n", client.Model)
+	fmt.Fprintf(w, "llm: %s\n", desc)
 
 	it, err := openGenerateSource(ctx, o)
 	if err != nil {
@@ -123,7 +129,7 @@ func runGenerate(ctx context.Context, w io.Writer, o generateOpts) error {
 		fmt.Fprintf(w, "nothing to do: %d messages, all fingerprints already cached\n", total)
 		return nil
 	}
-	// Highest-frequency first: biggest coverage win per API call.
+	// Highest-frequency first: biggest coverage win per Claude request.
 	sort.Slice(candidates, func(i, j int) bool { return candidates[i].count > candidates[j].count })
 	if o.limit > 0 && len(candidates) > o.limit {
 		candidates = candidates[:o.limit]
@@ -131,7 +137,7 @@ func runGenerate(ctx context.Context, w io.Writer, o generateOpts) error {
 
 	fmt.Fprintf(w, "found %d unseen fingerprints covering %d messages\n",
 		len(candidates), sumCounts(candidates))
-	fmt.Fprintln(w, "this will send one API call per fingerprint (plus retries on failure).")
+	fmt.Fprintln(w, "this will send one Claude request per fingerprint (plus retries on failure).")
 	fmt.Fprintln(w, "sample bodies are sent to Claude — see README 'Handling real data'.")
 	if o.dryRun {
 		fmt.Fprintln(w, "--dry-run set: specs will NOT be persisted.")
@@ -180,6 +186,35 @@ func runGenerate(ctx context.Context, w io.Writer, o generateOpts) error {
 		fmt.Fprintln(w, "(dry-run: nothing written)")
 	}
 	return nil
+}
+
+// defaultLLM is LEDGER_LLM, or claude-code when that's unset.
+func defaultLLM() string {
+	if v := os.Getenv("LEDGER_LLM"); v != "" {
+		return v
+	}
+	return "claude-code"
+}
+
+// newSpecClient picks how generate reaches Claude, and describes the
+// choice for the run header.
+func newSpecClient(llm string) (spec.Client, string, error) {
+	switch llm {
+	case "claude-code":
+		c, err := spec.NewClaudeCodeClient()
+		if err != nil {
+			return nil, "", err
+		}
+		return c, "claude-code (logged-in plan), model " + c.Model, nil
+	case "api":
+		c, err := spec.NewAnthropicClient()
+		if err != nil {
+			return nil, "", err
+		}
+		return c, "api (ANTHROPIC_API_KEY), model " + c.Model, nil
+	default:
+		return nil, "", fmt.Errorf("--llm must be claude-code or api, got %q", llm)
+	}
 }
 
 // openGenerateSource returns the messages to look for unseen fingerprints

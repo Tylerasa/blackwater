@@ -39,7 +39,7 @@ testdata/              synthetic fixtures — never real SMS
 # see how many distinct templates your dump contains
 ledger analyse --input dump.xml
 
-# ask Claude to write a parsing spec for every unseen fingerprint (needs API key)
+# ask Claude to write a parsing spec for every unseen fingerprint (uses your Claude Code login)
 ledger generate --input dump.xml
 
 # run cached specs, list matches + unmatched fingerprints
@@ -87,9 +87,23 @@ regex doesn't compile, doesn't match, or misses required fields, the tool
 retries with the error fed back to the model. Only validated Specs are
 cached.
 
-```sh
-export ANTHROPIC_API_KEY=sk-ant-...
+**How it reaches Claude.** By default, through the
+[Claude Code](https://claude.com/claude-code) CLI on your machine
+(`claude -p`), on the Claude plan you're logged in with — no API key
+needed, usage counts against your plan's limits. Each call runs with no
+tools, no MCP servers and no settings or hooks, so Claude Code can only
+answer, not touch files. To use the API with a key instead:
 
+```sh
+export LEDGER_LLM=api                 # or pass --llm api
+export ANTHROPIC_API_KEY=sk-ant-...
+```
+
+Either way the model runs on Anthropic's servers. Data-use terms differ:
+API traffic isn't used for model training by default; on a Claude plan,
+that depends on the training setting in your claude.ai privacy settings.
+
+```sh
 # generate for every unseen fingerprint, tallest-frequency first
 ledger generate --input dump.xml
 
@@ -110,9 +124,10 @@ ledger generate --input dump.xml --yes
 per Mtok), and easily strong enough for regex generation. Override with
 `LEDGER_MODEL=claude-sonnet-4-6` if a template resists Haiku.
 
-**Cost.** One API call per unseen fingerprint (plus retries — worst-case
-3 calls). A 25-template dump costs ~$0.01 at Haiku prices. The system
-prompt is marked for ephemeral cache, so a batch run pays for it once.
+**Cost.** One Claude request per unseen fingerprint (plus retries —
+worst-case 3). Through the API, a 25-template dump costs ~$0.01 at Haiku
+prices, and the system prompt is marked for ephemeral cache so a batch
+run pays for it once.
 
 **Privacy.** Generating a spec requires sending Claude one real sample body
 per template so it can construct the regex against ground truth. That
