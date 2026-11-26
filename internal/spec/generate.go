@@ -13,6 +13,11 @@ type GenerateOptions struct {
 	Fingerprint string
 	Skeleton    string
 	Sample      string
+	// Others are more messages with the same fingerprint. The spec must
+	// validate against them too. They are checked locally; one is shown
+	// to the model only when a retry needs it (the pattern fit Sample but
+	// not that message), so the model can see the variation.
+	Others      []string
 	Sender      string
 	MaxAttempts int    // default 3
 	Client      Client // required
@@ -39,12 +44,12 @@ func Generate(ctx context.Context, opts GenerateOptions) (Spec, error) {
 
 	initial := buildInitialUserMessage(opts.Skeleton, opts.Sample, opts.Sender)
 	var lastErr error
-	var prevPattern string
+	var prevPattern, misfit string
 
 	for i := 0; i < attempts; i++ {
 		userMsg := initial
 		if i > 0 {
-			userMsg = buildRetryUserMessage(opts.Skeleton, opts.Sample, opts.Sender, prevPattern, lastErr)
+			userMsg = buildRetryUserMessage(opts.Skeleton, opts.Sample, opts.Sender, prevPattern, lastErr, misfit)
 		}
 		raw, err := opts.Client.Complete(ctx, systemPrompt, userMsg)
 		if err != nil {
@@ -68,6 +73,12 @@ func Generate(ctx context.Context, opts GenerateOptions) (Spec, error) {
 			prevPattern = s.Pattern
 			continue
 		}
+		if body, valErr := firstMisfit(s, opts.Others); valErr != nil {
+			lastErr = fmt.Errorf("the pattern fits the sample but not another message of the same template: %v", valErr)
+			prevPattern = s.Pattern
+			misfit = body
+			continue
+		}
 		return s, nil
 	}
 
@@ -86,13 +97,29 @@ func buildInitialUserMessage(skeleton, sample, sender string) string {
 	return b.String()
 }
 
-func buildRetryUserMessage(skeleton, sample, sender, prevPattern string, prevErr error) string {
+// firstMisfit returns the first body s does not validate against, with
+// the reason.
+func firstMisfit(s Spec, bodies []string) (string, error) {
+	for _, body := range bodies {
+		if err := Validate(s, body); err != nil {
+			return body, err
+		}
+	}
+	return "", nil
+}
+
+func buildRetryUserMessage(skeleton, sample, sender, prevPattern string, prevErr error, misfit string) string {
 	var b strings.Builder
 	b.WriteString("Your previous attempt failed validation:\n")
 	fmt.Fprintf(&b, "  %v\n\n", prevErr)
 	if prevPattern != "" {
 		b.WriteString("Previous pattern:\n  ")
 		b.WriteString(prevPattern)
+		b.WriteString("\n\n")
+	}
+	if misfit != "" {
+		b.WriteString("The pattern must ALSO match this other message of the same template, so generalise the parts that differ:\n  ")
+		b.WriteString(misfit)
 		b.WriteString("\n\n")
 	}
 	b.WriteString("Try again. Same inputs:\n\n")

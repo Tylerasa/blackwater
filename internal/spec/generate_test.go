@@ -275,3 +275,33 @@ func TestAnthropicClientAPIError(t *testing.T) {
 		t.Errorf("error should surface API error type: %v", err)
 	}
 }
+
+func TestGenerateChecksOtherMessagesOfTheTemplate(t *testing.T) {
+	sample := "Payment made for GHS 5.00 to JOHN DOE. Reference: Q. Transaction ID: 50000000001."
+	other := "Payment made for GHS 7.50 to JANE DOE. Reference: rent. Transaction ID: 50000000002."
+	// Fits the sample only: the reference is hard-coded.
+	narrow := `{"pattern": "^Payment made for GHS (?P<amount>[0-9.]+) to (?P<counterparty>.+?)\\. Reference: Q\\. Transaction ID: (?P<reference>\\d+)\\.$", "fields": {"amount": {"kind":"amount"}, "counterparty": {"kind":"counterparty"}, "reference": {"kind":"reference"}}, "direction": "debit"}`
+	general := strings.Replace(narrow, `Reference: Q\\.`, `Reference: [^.]*\\.`, 1)
+	m := &mockClient{responses: []string{narrow, general}}
+
+	s, err := Generate(context.Background(), GenerateOptions{
+		Sample: sample,
+		Others: []string{other},
+		Client: m,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.calls) != 2 {
+		t.Fatalf("expected one retry, got %d calls", len(m.calls))
+	}
+	if strings.Contains(m.calls[0].user, other) {
+		t.Error("other messages must not be sent up front, only when a retry needs one")
+	}
+	if !strings.Contains(m.calls[1].user, other) {
+		t.Error("the retry should show the message the pattern missed")
+	}
+	if Validate(s, other) != nil {
+		t.Error("the returned spec must fit the other message too")
+	}
+}

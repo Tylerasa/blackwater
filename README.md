@@ -127,6 +127,9 @@ ledger generate --input dump.xml --fingerprint e4afd3
 # see what it would do without persisting
 ledger generate --input dump.xml --dry-run
 
+# only fix cached specs that miss some messages of their own template
+ledger generate --input dump.xml --refit-only
+
 # skip the pre-flight confirmation
 ledger generate --input dump.xml --yes
 ```
@@ -141,9 +144,11 @@ prices, and the system prompt is marked for ephemeral cache so a batch
 run pays for it once.
 
 **Privacy.** Generating a spec requires sending Claude one real sample body
-per template so it can construct the regex against ground truth. That
-message is sent once per template, ever, then the cached Spec parses all
-future messages of that shape locally. If you don't want *any* raw body to
+per template so it can construct the regex against ground truth. The
+spec is then checked locally against up to 10 messages of the same
+template; only if it misses one is that message shown to Claude on the
+retry (at most two more, one per retry). After that the cached Spec
+parses all future messages of that shape locally. If you don't want *any* raw body to
 leave your machine, don't run `generate` — the `analyse` and `parse`
 commands never touch the network.
 
