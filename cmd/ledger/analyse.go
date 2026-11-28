@@ -28,7 +28,7 @@ func newAnalyseCmd() *cobra.Command {
 			return runAnalyse(cmd.OutOrStdout(), input, templates, allowlist, showAll, skelWidth, minSamples)
 		},
 	}
-	cmd.Flags().StringVar(&input, "input", "", "path to SMS dump (XML or text)")
+	cmd.Flags().StringVar(&input, "input", "", "SMS dump, Messages database or JSON folder (format is detected)")
 	cmd.Flags().StringVar(&templates, "templates", "templates/templates.json", "path to templates cache")
 	cmd.Flags().StringSliceVar(&allowlist, "allowlist", nil, "override sender allowlist (comma-separated)")
 	cmd.Flags().BoolVar(&showAll, "all", false, "show every fingerprint (default: skip singletons)")

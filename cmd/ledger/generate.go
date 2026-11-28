@@ -74,7 +74,7 @@ uses the API with ANTHROPIC_API_KEY instead. Model defaults to Claude Haiku
 			})
 		},
 	}
-	cmd.Flags().StringVar(&input, "input", "", "path to SMS dump")
+	cmd.Flags().StringVar(&input, "input", "", "SMS dump, Messages database or JSON folder (format is detected)")
 	cmd.Flags().StringVar(&dbPath, "db", "", "use this ledger DB's pending queue instead of --input")
 	cmd.Flags().StringVar(&templates, "templates", "templates/templates.json", "path to templates cache")
 	cmd.Flags().StringSliceVar(&allowlist, "allowlist", nil, "override sender allowlist")

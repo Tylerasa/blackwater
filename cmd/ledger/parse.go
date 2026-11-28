@@ -24,7 +24,7 @@ func newParseCmd() *cobra.Command {
 			return runParse(cmd.OutOrStdout(), input, templatesArg, allowlist)
 		},
 	}
-	cmd.Flags().StringVar(&input, "input", "", "path to SMS dump")
+	cmd.Flags().StringVar(&input, "input", "", "SMS dump, Messages database or JSON folder (format is detected)")
 	cmd.Flags().StringVar(&templatesArg, "templates", "templates/templates.json", "path to templates cache")
 	cmd.Flags().StringSliceVar(&allowlist, "allowlist", nil, "override sender allowlist")
 	_ = cmd.MarkFlagRequired("input")

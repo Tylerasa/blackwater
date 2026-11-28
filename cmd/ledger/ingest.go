@@ -38,7 +38,7 @@ instead of --input to retry the queue.`,
 			})
 		},
 	}
-	cmd.Flags().StringVar(&input, "input", "", "path to SMS dump")
+	cmd.Flags().StringVar(&input, "input", "", "SMS dump, Messages database or JSON folder (format is detected)")
 	cmd.Flags().StringVar(&templates, "templates", "templates/templates.json", "path to templates cache")
 	cmd.Flags().StringSliceVar(&allowlist, "allowlist", nil, "override sender allowlist")
 	cmd.Flags().StringVar(&dbPath, "db", "", "path to SQLite ledger DB (will be created)")

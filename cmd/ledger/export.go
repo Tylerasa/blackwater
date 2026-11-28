@@ -41,7 +41,7 @@ whether to generate more specs first.`,
 			})
 		},
 	}
-	cmd.Flags().StringVar(&input, "input", "", "path to SMS dump")
+	cmd.Flags().StringVar(&input, "input", "", "SMS dump, Messages database or JSON folder (format is detected)")
 	cmd.Flags().StringVar(&templates, "templates", "templates/templates.json", "path to templates cache")
 	cmd.Flags().StringSliceVar(&allowlist, "allowlist", nil, "override sender allowlist")
 	cmd.Flags().StringVar(&format, "format", "csv", "output format (csv only for now)")
