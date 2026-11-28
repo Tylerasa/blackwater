@@ -40,7 +40,7 @@ struct DashboardView: View {
         .sheet(isPresented: $showSettings, onDismiss: { Task { await load() } }) {
             ContentView()
         }
-        .sheet(item: $openTransaction) { ref in
+        .sheet(item: $openTransaction, onDismiss: { Task { await load() } }) { ref in
             TransactionView(id: ref.id, demo: demo)
         }
         .preferredColorScheme(.dark)
@@ -284,6 +284,7 @@ struct DashboardView: View {
                     pill("Spent \(periodLabel(s))", totals.out)
                     pill("Received", totals.in)
                     pill("Charges", totals.fees)
+                    pill("Between your accounts", totals.moved ?? 0)
                 }
             }
             .padding(.horizontal, 16)
@@ -582,25 +583,34 @@ private struct ItemCard: View {
             : item.counterparty
         let when = Dates.instant(item.time).map { Dates.time($0) + " · " } ?? ""
         let isFee = item.direction == "fee"
+        let transfer = item.transfer == true
+        let excluded = item.excluded == true
+        let route = isIn
+            ? (item.transferWith ?? "your account") + " → " + item.account
+            : item.account + " → " + (item.transferWith ?? "your account")
+        let flag = excluded ? "Not counted · " : (item.duplicateOf ?? 0) > 0 ? "Possible duplicate · " : ""
         HStack(spacing: 12) {
             // A white circle with a hairline ring and one bold glyph.
-            Image(systemName: isFee ? "percent" : isIn ? "arrow.down" : "arrow.up")
+            Image(systemName: transfer ? "arrow.left.arrow.right" : isFee ? "percent" : isIn ? "arrow.down" : "arrow.up")
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(Palette.ink)
                 .frame(width: 44, height: 44)
                 .background(Circle().fill(.white))
                 .overlay(Circle().strokeBorder(Palette.ring, lineWidth: 1.5))
-                .accessibilityLabel(isFee ? "Charge" : isIn ? "Received" : "Sent")
+                .accessibilityLabel(transfer ? "Transfer between your accounts" : isFee ? "Charge" : isIn ? "Received" : "Sent")
             VStack(alignment: .leading, spacing: 2) {
                 Text(who).font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
-                Text(when + item.account).font(.system(size: 13)).foregroundStyle(Palette.inkMuted)
+                (Text(flag).foregroundColor(Color(hex: 0x8A5A00)).fontWeight(.semibold)
+                    + Text(when + (transfer ? "Transfer · " + route : item.account)).foregroundColor(Palette.inkMuted))
+                    .font(.system(size: 13))
             }
             .lineLimit(1)
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 2) {
-                Text((isIn ? "+" : "−") + Money.string(item.amount))
+                Text((transfer ? "" : isIn ? "+" : "−") + Money.string(item.amount))
                     .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(isIn ? Palette.moneyIn : Palette.ink)
+                    .strikethrough(excluded)
+                    .foregroundStyle(excluded ? Palette.inkFaint : transfer ? Palette.inkMuted : isIn ? Palette.moneyIn : Palette.ink)
                 if item.fee + item.tax > 0 {
                     Text("fee " + Money.string(item.fee + item.tax))
                         .font(.system(size: 12)).foregroundStyle(Palette.inkMuted)

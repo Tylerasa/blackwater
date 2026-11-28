@@ -38,6 +38,8 @@ type Transaction struct {
 	Tax          int64
 	RawFields    map[string]string // audit trail of what came out of spec.Execute
 	Body         string            // the original SMS text, so the app can show it
+	Excluded     bool              // the owner chose not to count it (e.g. a duplicate SMS)
+	Confirmed    bool              // the owner confirmed it's a real, separate transaction
 }
 
 // Amounts helpers: turn pesewas back to a display string like "12.34".

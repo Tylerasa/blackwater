@@ -15,6 +15,7 @@ struct TransactionView: View {
     @State private var detail: TransactionDetail?
     @State private var loadError: String?
     @State private var tab = Tab.details
+    @State private var saving = false
 
     enum Tab { case details, message }
 
@@ -38,6 +39,7 @@ struct TransactionView: View {
 
     private var isIn: Bool { detail?.direction == "credit" }
     private var isFee: Bool { detail?.direction == "fee" }
+    private var isTransfer: Bool { detail?.transfer == true }
 
     // MARK: Top
 
@@ -58,7 +60,7 @@ struct TransactionView: View {
             .padding(.bottom, 18)
 
             if let d = detail {
-                Image(systemName: isFee ? "percent" : isIn ? "arrow.down" : "arrow.up")
+                Image(systemName: isTransfer ? "arrow.left.arrow.right" : isFee ? "percent" : isIn ? "arrow.down" : "arrow.up")
                     .font(.system(size: 28, weight: .semibold))
                     .foregroundStyle(Palette.ink)
                     .frame(width: 76, height: 76)
@@ -66,14 +68,14 @@ struct TransactionView: View {
                     .overlay(Circle().strokeBorder(Palette.ring, lineWidth: 1.5))
                     .padding(.bottom, 12)
                     .accessibilityHidden(true)
-                Text(isFee ? "Charge" : isIn ? "Received" : d.direction == "balance" ? "Balance update" : "Sent")
+                Text(isTransfer ? "Moved between your accounts" : isFee ? "Charge" : isIn ? "Received" : d.direction == "balance" ? "Balance update" : "Sent")
                     .font(.system(size: 16))
                     .foregroundStyle(Palette.inkMuted)
                     .padding(.bottom, 4)
                 Text(Money.string(d.amount) + " " + d.currency)
                     .font(.system(size: 34, weight: .bold))
                     .tracking(-0.6)
-                    .foregroundStyle(isIn ? Palette.moneyIn : Palette.ink)
+                    .foregroundStyle(isIn && !isTransfer ? Palette.moneyIn : Palette.ink)
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
                 Text(d.counterparty.isEmpty ? (isFee ? "Fee" : isIn ? "Money received" : "Payment") : d.counterparty)
@@ -118,6 +120,7 @@ struct TransactionView: View {
     @ViewBuilder private var content: some View {
         if let d = detail {
             VStack(alignment: .leading, spacing: 0) {
+                notice(d)
                 tabs.padding(.bottom, 18)
                 switch tab {
                 case .details: rows(d)
@@ -160,6 +163,10 @@ struct TransactionView: View {
             ("Account", d.account, false),
         ]
         if !d.counterparty.isEmpty { items.append((isIn ? "From" : "To", d.counterparty, false)) }
+        if isTransfer {
+            let other = d.transferWith ?? (isIn ? "An account in your name" : "an account in your name")
+            items.append(("Transfer", isIn ? other + " → " + d.account : d.account + " → " + other, false))
+        }
         items.append(("Amount", "GHS " + Money.string(d.amount), false))
         if d.fee > 0 { items.append(("Fee", "GHS " + Money.string(d.fee), false)) }
         if d.tax > 0 { items.append(("Tax", "GHS " + Money.string(d.tax), false)) }
@@ -186,6 +193,60 @@ struct TransactionView: View {
                 .accessibilityElement(children: .combine)
             }
         }
+    }
+
+    /// Transfer, duplicate and not-counted status, above the tabs.
+    @ViewBuilder private func notice(_ d: TransactionDetail) -> some View {
+        if d.excluded == true {
+            noticeBox(info: true) {
+                Text("Not counted in your totals.")
+                actionButton("Count it again", excluded: false, primary: false, id: d.id)
+            }
+        } else if let dup = d.duplicateOf, dup > 0 {
+            let when = d.duplicateTime.flatMap(Dates.instant).map(Dates.time) ?? "just before"
+            noticeBox(info: false) {
+                (Text("Possible duplicate. ").bold()
+                    + Text("The same amount was notified from this account at \(when). If it\u{2019}s one payment, don\u{2019}t count this copy."))
+                HStack(spacing: 8) {
+                    actionButton("Don\u{2019}t count it", excluded: true, primary: true, id: d.id)
+                    actionButton("It\u{2019}s separate", excluded: false, primary: false, id: d.id)
+                }
+            }
+        } else if isTransfer {
+            noticeBox(info: true) {
+                Text("Moved between your own accounts, so it isn\u{2019}t counted as spending or income.")
+            }
+        }
+    }
+
+    private func noticeBox<Content: View>(info: Bool, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 10) { content() }
+            .font(.system(size: 14))
+            .foregroundStyle(info ? Palette.ink : Palette.noticeInk)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(info ? Color(hex: 0xEEF0E8) : Palette.notice, in: RoundedRectangle(cornerRadius: 16))
+            .padding(.bottom, 16)
+    }
+
+    private func actionButton(_ title: String, excluded: Bool, primary: Bool, id: Int64) -> some View {
+        Button {
+            Task {
+                saving = true
+                defer { saving = false }
+                if let d = try? await InboxStore.setExcluded(id: id, excluded: excluded) { detail = d }
+            }
+        } label: {
+            Text(title)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(primary ? .white : Palette.ink)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 9)
+                .background(primary ? Color(hex: 0x173F1E) : .white, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(saving || demo)
     }
 
     @ViewBuilder private func message(_ d: TransactionDetail) -> some View {

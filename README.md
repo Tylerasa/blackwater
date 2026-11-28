@@ -249,8 +249,17 @@ with made-up history. Numbers come from `GET /api/summary` (JSON; add
 needs it too: choose **Set access token** in the menu, or open the page
 once as `http://…:9090/#token=<token>`.
 
-Transfers between your own accounts (Ecobank → MoMo) currently count as
-both money out and money in; merging them is milestone 4's grouping step.
+**Transfers between your own accounts** aren't spending or income: money
+leaves one account and lands in another. They're left out of Spent and
+Received and shown on their own ("Between your accounts"; ⇄ in the list).
+Two rules find them: a payment whose counterparty is you — start `serve`
+with `--owner "Your Full Name"` or set `LEDGER_OWNER` in `.env` — and the
+same amount leaving one account and reaching another within 30 minutes.
+Charges on a transfer still count as spending; they're real costs.
+
+**Possible duplicates** — the same amount notified twice from one account
+within 3 minutes — are flagged, not removed. Open one and choose "Don't
+count it" or "It's separate"; the choice is saved in the ledger.
 
 ## Persistence
 

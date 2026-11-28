@@ -26,6 +26,12 @@ CREATE TABLE IF NOT EXISTS transactions (
     raw_fields        TEXT,
     -- The original SMS text, shown in the app's transaction view.
     body              TEXT,
+    -- 1 when the owner chose not to count this row (e.g. the same payment
+    -- notified twice). It stays in the ledger but out of every total.
+    excluded          INTEGER NOT NULL DEFAULT 0,
+    -- 1 when the owner confirmed it's a real, separate transaction, so it
+    -- is never flagged as a possible duplicate again.
+    confirmed         INTEGER NOT NULL DEFAULT 0,
     imported_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 

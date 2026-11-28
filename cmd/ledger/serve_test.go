@@ -315,3 +315,40 @@ func TestTransactionEndpoint(t *testing.T) {
 		t.Errorf("demo transaction: got %d", rec.Code)
 	}
 }
+
+func TestExcludeTransaction(t *testing.T) {
+	h := newTestHandler(t, "")
+	r, err := h.db.Insert(context.Background(), store.MessageHash("MobileMoney", "y"), normalize.Transaction{
+		Fingerprint: "fp", Sender: "MobileMoney", Direction: spec.DirectionDebit, Amount: 1_000, Currency: "GHS",
+		Timestamp: time.Now().Add(-time.Hour),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/transactions/" + strconv.FormatInt(r.ID, 10)
+	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"excluded": true}`))
+	rec := httptest.NewRecorder()
+	h.transaction(rec, req)
+	var d report.Detail
+	if err := json.Unmarshal(rec.Body.Bytes(), &d); err != nil || rec.Code != http.StatusOK || !d.Excluded {
+		t.Fatalf("exclude: status %d, %+v", rec.Code, d)
+	}
+	var s report.Summary
+	if err := json.Unmarshal(get(t, h.summary, "/api/summary", nil).Body.Bytes(), &s); err != nil {
+		t.Fatal(err)
+	}
+	if s.Period.Out != 0 || !s.Recent[0].Excluded {
+		t.Errorf("an excluded transaction must leave the totals but stay listed: out %d, %+v", s.Period.Out, s.Recent[0])
+	}
+	// Counting it again also confirms it, so it's never flagged as a duplicate.
+	back := httptest.NewRecorder()
+	h.transaction(back, httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"excluded": false}`)))
+	if tx, _, err := h.db.Transaction(context.Background(), r.ID); err != nil || tx.Excluded || !tx.Confirmed {
+		t.Errorf("count again: %+v %v", tx, err)
+	}
+	bad := httptest.NewRecorder()
+	h.transaction(bad, httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{}`)))
+	if bad.Code != http.StatusBadRequest {
+		t.Errorf("missing field: got %d, want 400", bad.Code)
+	}
+}

@@ -56,6 +56,8 @@ struct Summary: Codable {
         let `in`: Int64
         let out: Int64
         let fees: Int64
+        /// Between the owner's own accounts; nil from older servers.
+        let moved: Int64?
         let count: Int
     }
 
@@ -70,6 +72,10 @@ struct Summary: Codable {
         let counterparty: String
         let reference: String
         let account: String
+        let transfer: Bool?
+        let transferWith: String?
+        let duplicateOf: Int64?
+        let excluded: Bool?
     }
 }
 
@@ -135,6 +141,11 @@ struct TransactionDetail: Codable {
     let sender: String
     let fields: [Field]
     let body: String
+    let transfer: Bool?
+    let transferWith: String?
+    let duplicateOf: Int64?
+    let duplicateTime: String?
+    let excluded: Bool?
 
     struct Field: Codable, Hashable {
         let label: String
@@ -157,6 +168,24 @@ extension InboxStore {
         guard let http = resp as? HTTPURLResponse else { throw InboxError.transport("no HTTP response") }
         guard http.statusCode == 200 else {
             throw InboxError.server(status: http.statusCode, body: String(data: data, encoding: .utf8) ?? "(no body)")
+        }
+        return try JSONDecoder().decode(TransactionDetail.self, from: data)
+    }
+
+    /// Count or don't count a transaction; returns it as stored.
+    static func setExcluded(id: Int64, excluded: Bool) async throws -> TransactionDetail {
+        guard let url = URL(string: serverURL)?.appendingPathComponent("api/transactions/\(id)") else {
+            throw InboxError.badServerURL(serverURL)
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 8
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if !token.isEmpty { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        req.httpBody = try JSONEncoder().encode(["excluded": excluded])
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else {
+            throw InboxError.server(status: (resp as? HTTPURLResponse)?.statusCode ?? 0, body: String(data: data, encoding: .utf8) ?? "")
         }
         return try JSONDecoder().decode(TransactionDetail.self, from: data)
     }

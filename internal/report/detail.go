@@ -29,6 +29,12 @@ type Detail struct {
 	Fields       []Field `json:"fields"` // other captured values, labelled
 	Body         string  `json:"body"`   // the original SMS; "" if not stored
 	ImportedAt   string  `json:"importedAt"`
+	Transfer     bool    `json:"transfer"`               // between the owner's own accounts
+	TransferWith string  `json:"transferWith,omitempty"` // the other account, if known
+	DuplicateOf  int64   `json:"duplicateOf,omitempty"`  // probably the same payment as this ID
+	// DuplicateTime is when that payment was notified, RFC 3339.
+	DuplicateTime string `json:"duplicateTime,omitempty"`
+	Excluded      bool   `json:"excluded"` // the owner chose not to count it
 }
 
 // Field is one labelled value in the transaction view.
@@ -44,25 +50,31 @@ var shownElsewhere = map[string]bool{
 	"counterparty": true, "reference": true, "date": true, "time": true,
 }
 
-// NewDetail lays out tx for the transaction view.
-func NewDetail(tx normalize.Transaction, importedAt string) Detail {
+// NewDetail lays out tx for the transaction view; c is its Class among the
+// other transactions (see ClassOf).
+func NewDetail(tx normalize.Transaction, importedAt string, c Class) Detail {
 	id, name := accountOf(tx.Sender)
 	d := Detail{
-		ID:           tx.ID,
-		Direction:    string(tx.Direction),
-		Amount:       tx.Amount,
-		Fee:          tx.Fee,
-		Tax:          tx.Tax,
-		Total:        tx.Amount,
-		Currency:     tx.Currency,
-		Counterparty: tx.Counterparty,
-		Reference:    tx.Reference,
-		Account:      name,
-		AccountID:    id,
-		Sender:       tx.Sender,
-		Fields:       []Field{},
-		Body:         tx.Body,
-		ImportedAt:   importedAt,
+		ID:            tx.ID,
+		Direction:     string(tx.Direction),
+		Amount:        tx.Amount,
+		Fee:           tx.Fee,
+		Tax:           tx.Tax,
+		Total:         tx.Amount,
+		Currency:      tx.Currency,
+		Counterparty:  tx.Counterparty,
+		Reference:     tx.Reference,
+		Account:       name,
+		AccountID:     id,
+		Sender:        tx.Sender,
+		Fields:        []Field{},
+		Body:          tx.Body,
+		ImportedAt:    importedAt,
+		Transfer:      c.Transfer,
+		TransferWith:  c.TransferWith,
+		DuplicateOf:   c.DuplicateOf,
+		DuplicateTime: c.DuplicateTime,
+		Excluded:      tx.Excluded,
 	}
 	if tx.Direction != spec.DirectionCredit {
 		d.Total += tx.Fee + tx.Tax

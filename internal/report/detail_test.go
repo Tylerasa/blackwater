@@ -19,7 +19,7 @@ func TestNewDetail(t *testing.T) {
 		},
 		Body: "Payment made for GHS 45.16 to PHARMACY.",
 	}
-	d := NewDetail(tx, "2026-11-28T13:20:00Z")
+	d := NewDetail(tx, "2026-11-28T13:20:00Z", Class{})
 	if d.Total != 4_549 || d.Balance == nil || *d.Balance != 77_691 || d.Account != "MTN MoMo" || d.AccountID != "MTNMOMO" {
 		t.Errorf("detail: %+v", d)
 	}
@@ -27,7 +27,7 @@ func TestNewDetail(t *testing.T) {
 	if len(d.Fields) != len(want) || d.Fields[0] != want[0] || d.Fields[1] != want[1] {
 		t.Errorf("extra fields should skip what has its own row, labelled: got %+v", d.Fields)
 	}
-	credit := NewDetail(normalize.Transaction{Direction: spec.DirectionCredit, Amount: 500, Fee: 10}, "")
+	credit := NewDetail(normalize.Transaction{Direction: spec.DirectionCredit, Amount: 500, Fee: 10}, "", Class{})
 	if credit.Total != 500 || credit.Balance != nil {
 		t.Errorf("money in: total is the amount, no stated balance means nil: %+v", credit)
 	}

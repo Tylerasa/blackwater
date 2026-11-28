@@ -37,8 +37,9 @@ var schemaSQL string
 //
 // Version 2 added the pending table. It is a new CREATE TABLE IF NOT
 // EXISTS, so applying schema.sql on open is the whole migration.
-// Version 3 added transactions.body; migrate adds the column to older DBs.
-const currentSchemaVersion = 3
+// Version 3 added transactions.body and version 4 transactions.excluded
+// and .confirmed; migrate adds the columns to older DBs.
+const currentSchemaVersion = 4
 
 // Store owns the *sql.DB and the transactional helpers around it.
 type Store struct {
@@ -85,6 +86,11 @@ func (s *Store) migrate(ctx context.Context) error {
 	// columns added later have to be added to older DBs here.
 	if err := s.addColumnIfMissing(ctx, "transactions", "body", "TEXT"); err != nil {
 		return err
+	}
+	for _, col := range []string{"excluded", "confirmed"} {
+		if err := s.addColumnIfMissing(ctx, "transactions", col, "INTEGER NOT NULL DEFAULT 0"); err != nil {
+			return err
+		}
 	}
 	// Record which schema version this DB is at. INSERT OR IGNORE so
 	// re-opens are idempotent.
@@ -239,7 +245,7 @@ func (s *Store) Transactions(ctx context.Context) ([]normalize.Transaction, erro
 	rows, err := s.db.QueryContext(ctx, `
 SELECT id, fingerprint, sender, COALESCE(timestamp, ''), direction,
        amount_pesewas, currency, COALESCE(counterparty, ''), COALESCE(reference, ''),
-       balance_pesewas, fee_pesewas, tax_pesewas
+       balance_pesewas, fee_pesewas, tax_pesewas, excluded, confirmed
 FROM transactions ORDER BY timestamp, id`)
 	if err != nil {
 		return nil, fmt.Errorf("store: transactions: %w", err)
@@ -251,7 +257,7 @@ FROM transactions ORDER BY timestamp, id`)
 		var ts, dir string
 		if err := rows.Scan(&tx.ID, &tx.Fingerprint, &tx.Sender, &ts, &dir,
 			&tx.Amount, &tx.Currency, &tx.Counterparty, &tx.Reference,
-			&tx.Balance, &tx.Fee, &tx.Tax); err != nil {
+			&tx.Balance, &tx.Fee, &tx.Tax, &tx.Excluded, &tx.Confirmed); err != nil {
 			return nil, err
 		}
 		tx.Direction = spec.Direction(dir)
@@ -277,10 +283,10 @@ func (s *Store) Transaction(ctx context.Context, id int64) (normalize.Transactio
 SELECT id, fingerprint, sender, COALESCE(timestamp, ''), direction,
        amount_pesewas, currency, COALESCE(counterparty, ''), COALESCE(reference, ''),
        balance_pesewas, fee_pesewas, tax_pesewas, COALESCE(raw_fields, ''),
-       COALESCE(body, ''), imported_at
+       COALESCE(body, ''), imported_at, excluded, confirmed
 FROM transactions WHERE id = ?`, id).Scan(&tx.ID, &tx.Fingerprint, &tx.Sender, &ts, &dir,
 		&tx.Amount, &tx.Currency, &tx.Counterparty, &tx.Reference,
-		&tx.Balance, &tx.Fee, &tx.Tax, &raw, &tx.Body, &importedAt)
+		&tx.Balance, &tx.Fee, &tx.Tax, &raw, &tx.Body, &importedAt, &tx.Excluded, &tx.Confirmed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return tx, "", ErrNotFound
 	}
@@ -299,6 +305,20 @@ FROM transactions WHERE id = ?`, id).Scan(&tx.ID, &tx.Fingerprint, &tx.Sender, &
 		}
 	}
 	return tx, importedAt, nil
+}
+
+// SetExcluded records whether the owner wants a transaction left out of
+// every total. Choosing to count it also marks it confirmed: the owner has
+// looked at it, so it isn't flagged as a possible duplicate again.
+func (s *Store) SetExcluded(ctx context.Context, id int64, excluded bool) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE transactions SET excluded = ?, confirmed = ? WHERE id = ?`, excluded, !excluded, id)
+	if err != nil {
+		return fmt.Errorf("store: set excluded: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // PendingMessage is a message waiting in the pending table for a spec

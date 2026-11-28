@@ -65,12 +65,14 @@ type Day struct {
 	Balance *int64 `json:"balance"` // total at the end of the bar; nil before any balance is known
 }
 
-// Totals sums a period.
+// Totals sums a period. Transfers between the owner's own accounts are in
+// Moved, not In or Out.
 type Totals struct {
 	From  string `json:"from"`
 	In    int64  `json:"in"`
 	Out   int64  `json:"out"`
-	Fees  int64  `json:"fees"` // fees and taxes, also counted in Out
+	Fees  int64  `json:"fees"`  // fees and taxes, also counted in Out
+	Moved int64  `json:"moved"` // between the owner's own accounts
 	Count int    `json:"count"`
 }
 
@@ -85,6 +87,10 @@ type Item struct {
 	Counterparty string `json:"counterparty"`
 	Reference    string `json:"reference"`
 	Account      string `json:"account"`
+	Transfer     bool   `json:"transfer,omitempty"`     // between the owner's own accounts
+	TransferWith string `json:"transferWith,omitempty"` // the other account, if known
+	DuplicateOf  int64  `json:"duplicateOf,omitempty"`  // probably the same payment as this ID
+	Excluded     bool   `json:"excluded,omitempty"`     // the owner chose not to count it
 }
 
 // Range is how far back the chart reaches.
@@ -111,10 +117,13 @@ type Options struct {
 	Range  Range // default Range1M
 	Days   int   // daily bars instead of Range, when Range is empty
 	Recent int   // items in the recent list; default 20
+	Owner  Owner // recognises transfers by name; zero value: by pairing only
 }
 
-// moneyIn and moneyOut define what counts as money in and out. Fees and
-// taxes are money out whatever the transaction's direction.
+// moneyIn and moneyOut are an account's own flows: what entered and left
+// it, transfers included (they really moved that account's balance). Fees
+// and taxes are money out whatever the transaction's direction. The
+// owner-level totals use flows instead, which leaves transfers out.
 func moneyIn(tx normalize.Transaction) int64 {
 	if tx.Direction == spec.DirectionCredit {
 		return tx.Amount
@@ -151,13 +160,8 @@ func Build(txs []normalize.Transaction, now time.Time, opt Options) Summary {
 	today := dayStart(now, loc)
 	monthStart := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, loc)
 
-	dated := make([]normalize.Transaction, 0, len(txs))
-	for _, tx := range txs {
-		if !tx.Timestamp.IsZero() {
-			dated = append(dated, tx)
-		}
-	}
-	sort.SliceStable(dated, func(i, j int) bool { return dated[i].Timestamp.Before(dated[j].Timestamp) })
+	dated := datedSorted(txs)
+	cls := classify(dated, opt.Owner)
 	var firstTx time.Time
 	if len(dated) > 0 {
 		firstTx = dated[0].Timestamp.In(loc)
@@ -212,9 +216,10 @@ func Build(txs []normalize.Transaction, now time.Time, opt Options) Summary {
 			bar++
 		}
 	}
-	for _, tx := range dated {
+	for k, tx := range dated {
 		local := tx.Timestamp.In(loc)
 		closeBarsBefore(local)
+		in, out, charges, moved := flows(tx, cls[k])
 		id, name := accountOf(tx.Sender)
 		a := accounts[id]
 		if a == nil {
@@ -229,15 +234,17 @@ func Build(txs []normalize.Transaction, now time.Time, opt Options) Summary {
 			latest[id] = tx.Balance
 		}
 		if !local.Before(monthStart) {
-			a.MonthChange += moneyIn(tx) - moneyOut(tx)
-			addTotals(&s.Month, tx)
+			if !tx.Excluded {
+				a.MonthChange += moneyIn(tx) - moneyOut(tx)
+			}
+			addTotals(&s.Month, in, out, charges, moved)
 		}
 		if !local.Before(starts[0]) && local.Before(end) {
-			addTotals(&s.Period, tx)
+			addTotals(&s.Period, in, out, charges, moved)
 			i := sort.Search(n, func(i int) bool { return starts[i].After(local) }) - 1
-			s.Days[i].In += moneyIn(tx)
-			s.Days[i].Out += moneyOut(tx)
-			s.Days[i].Fees += fees(tx)
+			s.Days[i].In += in
+			s.Days[i].Out += out
+			s.Days[i].Fees += charges
 		}
 	}
 	for ; bar < n; bar++ {
@@ -264,20 +271,21 @@ func Build(txs []normalize.Transaction, now time.Time, opt Options) Summary {
 
 	// Most recent first; undated rows (rare) go last.
 	for i := len(dated) - 1; i >= 0 && len(s.Recent) < opt.Recent; i-- {
-		s.Recent = append(s.Recent, item(dated[i]))
+		s.Recent = append(s.Recent, item(dated[i], cls[i]))
 	}
 	for _, tx := range txs {
 		if tx.Timestamp.IsZero() && len(s.Recent) < opt.Recent {
-			s.Recent = append(s.Recent, item(tx))
+			s.Recent = append(s.Recent, item(tx, Class{}))
 		}
 	}
 	return s
 }
 
-func addTotals(t *Totals, tx normalize.Transaction) {
-	t.In += moneyIn(tx)
-	t.Out += moneyOut(tx)
-	t.Fees += fees(tx)
+func addTotals(t *Totals, in, out, charges, moved int64) {
+	t.In += in
+	t.Out += out
+	t.Fees += charges
+	t.Moved += moved
 	t.Count++
 }
 
@@ -318,9 +326,13 @@ func buckets(opt Options, today, firstTx time.Time) ([]time.Time, time.Time, str
 	}
 }
 
-func item(tx normalize.Transaction) Item {
+func item(tx normalize.Transaction, c Class) Item {
 	it := Item{
 		ID:           tx.ID,
+		Transfer:     c.Transfer,
+		TransferWith: c.TransferWith,
+		DuplicateOf:  c.DuplicateOf,
+		Excluded:     tx.Excluded,
 		Direction:    string(tx.Direction),
 		Amount:       tx.Amount,
 		Fee:          tx.Fee,

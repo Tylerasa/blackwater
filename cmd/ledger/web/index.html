@@ -150,6 +150,15 @@
   .amount { font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
   .amount.in { color: var(--money-in); }
   .amount-sub { font-size: 12px; color: var(--ink-muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .amount.moved { color: var(--ink-muted); }
+  .amount.excluded { text-decoration: line-through; color: var(--ink-faint); }
+  .flag { color: #8a5a00; font-weight: 600; }
+  .d-notice { background: #fbf3df; color: #5b4615; border-radius: var(--radius-card); padding: 12px 14px; font-size: 14px; line-height: 1.45; margin: 0 0 16px; }
+  .d-notice.info { background: #eef0e8; color: var(--ink); }
+  .d-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .d-actions button { border: 0; border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; background: #fff; color: var(--ink); }
+  .d-actions button.primary { background: #173f1e; color: #fff; }
+  .d-actions button:focus-visible { outline: 2px solid var(--money-in); outline-offset: 2px; }
   .notice { background: #fbf3df; color: #5b4615; border-radius: var(--radius-card); padding: 12px 14px; font-size: 14px; line-height: 1.45; margin-bottom: 16px; }
   .notice code { font-size: 12.5px; background: rgba(0,0,0,.06); padding: 1px 5px; border-radius: 5px; }
   .empty { color: var(--ink-muted); font-size: 14px; line-height: 1.5; padding: 4px 4px 12px; }
@@ -343,6 +352,7 @@
   // One bold line glyph per transaction kind, drawn on a 24px grid.
   const glyphPaths = {
     up: '<path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/>',
+    transfer: '<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>',
     down: '<path d="M12 5v14M5.5 12.5 12 19l6.5-6.5"/>',
     percent: '<path d="M18.5 5.5 5.5 18.5"/><circle cx="7.5" cy="7.5" r="2.25"/><circle cx="16.5" cy="16.5" r="2.25"/>',
   };
@@ -533,7 +543,7 @@
     const periodLabel = data.period
       ? { '1m': 'in 30 days', '3m': 'in 3 months', '1y': 'in 12 months', all: 'since ' + monthYear.format(day(data.period.from)) }[data.range] || ''
       : 'in ' + monthName.format(day(data.month.from));
-    for (const [label, value] of [[`Spent ${periodLabel}`, period.out], ['Received', period.in], ['Charges', period.fees]]) {
+    for (const [label, value] of [[`Spent ${periodLabel}`, period.out], ['Received', period.in], ['Charges', period.fees], ['Between your accounts', period.moved || 0]]) {
       const p = el('span', 'pill', label);
       p.append(el('b', null, 'GHS ' + fmt(value)));
       pills.append(p);
@@ -581,15 +591,19 @@
       const isIn = t.direction === 'credit';
       const c = el('div', 'card');
       const tile = el('div', 'ticon');
-      tile.innerHTML = glyph(t.direction === 'fee' ? 'percent' : isIn ? 'down' : 'up');
+      tile.innerHTML = glyph(t.transfer ? 'transfer' : t.direction === 'fee' ? 'percent' : isIn ? 'down' : 'up');
       tile.setAttribute('role', 'img');
-      tile.setAttribute('aria-label', t.direction === 'fee' ? 'Charge' : isIn ? 'Received' : 'Sent');
+      tile.setAttribute('aria-label', t.transfer ? 'Transfer between your accounts' : t.direction === 'fee' ? 'Charge' : isIn ? 'Received' : 'Sent');
       const main = el('div', 'card-main');
       const who = t.counterparty || (t.direction === 'fee' ? 'Fee' : isIn ? 'Money received' : 'Payment');
-      main.append(el('div', 'card-title', who),
-        el('div', 'card-sub', (t.time ? timeFmt.format(new Date(t.time)) + ' · ' : '') + t.account));
+      const sub = el('div', 'card-sub', (t.time ? timeFmt.format(new Date(t.time)) + ' · ' : '') +
+        (t.transfer ? 'Transfer · ' + (isIn ? (t.transferWith || 'your account') + ' → ' + t.account : t.account + ' → ' + (t.transferWith || 'your account')) : t.account));
+      if (t.excluded) sub.prepend(el('span', 'flag', 'Not counted · '));
+      else if (t.duplicateOf) sub.prepend(el('span', 'flag', 'Possible duplicate · '));
+      main.append(el('div', 'card-title', who), sub);
       const end = el('div', 'card-end');
-      end.append(el('div', 'amount' + (isIn ? ' in' : ''), (isIn ? '+' : '−') + fmt(t.amount)));
+      end.append(el('div', 'amount' + (t.excluded ? ' excluded' : t.transfer ? ' moved' : isIn ? ' in' : ''),
+        (t.transfer ? '' : isIn ? '+' : '−') + fmt(t.amount)));
       if (t.fee + t.tax > 0) end.append(el('div', 'amount-sub', 'fee ' + fmt(t.fee + t.tax)));
       c.append(tile, main, end);
       if (t.id) {
@@ -685,10 +699,10 @@
 
   function renderDetail(d) {
     const isIn = d.direction === 'credit', isFee = d.direction === 'fee';
-    $('d-icon').innerHTML = glyph(isFee ? 'percent' : isIn ? 'down' : 'up').replace('width="22" height="22"', 'width="32" height="32"');
-    $('d-kind').textContent = isFee ? 'Charge' : isIn ? 'Received' : d.direction === 'balance' ? 'Balance update' : 'Sent';
+    $('d-icon').innerHTML = glyph(d.transfer ? 'transfer' : isFee ? 'percent' : isIn ? 'down' : 'up').replace('width="22" height="22"', 'width="32" height="32"');
+    $('d-kind').textContent = d.transfer ? 'Moved between your accounts' : isFee ? 'Charge' : isIn ? 'Received' : d.direction === 'balance' ? 'Balance update' : 'Sent';
     $('d-amount').textContent = fmt(d.amount) + ' ' + (d.currency || 'GHS');
-    $('d-amount').className = 'd-amount' + (isIn ? ' in' : '');
+    $('d-amount').className = 'd-amount' + (isIn && !d.transfer ? ' in' : '');
     $('d-who').textContent = d.counterparty || (isFee ? 'Fee' : isIn ? 'Money received' : 'Payment');
     const chip = $('d-chip');
     chip.textContent = '';
@@ -705,6 +719,8 @@
       ['Account', d.account],
     ];
     if (d.counterparty) rows.push([isIn ? 'From' : 'To', d.counterparty]);
+    if (d.transfer) rows.push(['Transfer', isIn ? (d.transferWith || 'An account in your name') + ' → ' + d.account
+      : d.account + ' → ' + (d.transferWith || 'an account in your name')]);
     rows.push(['Amount', ghs(d.amount)]);
     if (d.fee) rows.push(['Fee', ghs(d.fee)]);
     if (d.tax) rows.push(['Tax', ghs(d.tax)]);
@@ -720,6 +736,8 @@
       dl.append(row);
     }
 
+    renderNotice(d);
+
     const msg = $('d-msg');
     msg.textContent = '';
     if (d.body) {
@@ -728,6 +746,54 @@
       msg.append(el('p', 'd-note', 'The original SMS isn’t stored for this transaction yet. It’s added the next time ledger serve --messages reads your Messages history.'));
     }
     selectTab('details');
+  }
+
+  // Transfer, duplicate and not-counted status, above the tabs.
+  function renderNotice(d) {
+    let box = $('d-notice');
+    if (!box) {
+      box = el('div');
+      box.id = 'd-notice';
+      document.querySelector('#detail .d-body').prepend(box);
+    }
+    box.textContent = '';
+    box.className = '';
+    const actions = (...buttons) => {
+      const row = el('div', 'd-actions');
+      for (const [label, excluded, primary] of buttons) {
+        const b = el('button', primary ? 'primary' : '', label);
+        b.addEventListener('click', () => setExcluded(d.id, excluded));
+        row.append(b);
+      }
+      return row;
+    };
+    if (d.excluded) {
+      box.className = 'd-notice info';
+      box.append(document.createTextNode('Not counted in your totals.'), actions(['Count it again', false, false]));
+    } else if (d.duplicateOf) {
+      box.className = 'd-notice';
+      const when = d.duplicateTime ? timeFmt.format(new Date(d.duplicateTime)) : 'just before';
+      box.append(el('strong', null, 'Possible duplicate. '),
+        document.createTextNode(`The same amount was notified from this account at ${when}. If it’s one payment, don’t count this copy.`),
+        actions(['Don’t count it', true, true], ['It’s separate', false, false]));
+    } else if (d.transfer) {
+      box.className = 'd-notice info';
+      box.textContent = 'Moved between your own accounts, so it isn’t counted as spending or income.';
+    }
+  }
+
+  async function setExcluded(id, excluded) {
+    try {
+      const res = await fetch('/api/transactions/' + id, {
+        method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ excluded }),
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      renderNotice(await res.json());
+      load();
+    } catch (err) {
+      showError('Couldn’t save that (' + err.message + ').');
+    }
   }
 
   function selectTab(name) {

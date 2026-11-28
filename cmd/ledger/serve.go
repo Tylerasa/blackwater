@@ -33,6 +33,7 @@ func newServeCmd() *cobra.Command {
 		templates string
 		tokenFlag string
 		messages  string
+		owner     string
 	)
 	cmd := &cobra.Command{
 		Use:   "serve",
@@ -55,7 +56,13 @@ nothing has to be shared by hand. It needs Full Disk Access for the app
 running ledger.
 
 serve also reloads the templates cache when the file changes (e.g. after
-` + "`ledger generate`" + `) and retries the pending queue against it.`,
+` + "`ledger generate`" + `) and retries the pending queue against it.
+
+--owner "Your Full Name" (or LEDGER_OWNER) lets the dashboard recognise
+payments to and from you as transfers between your own accounts, so they
+aren't counted as spending and income. Without it, transfers are still
+found by pairing: the same amount leaving one account and reaching another
+within 30 minutes.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runServe(cmd.Context(), cmd.OutOrStdout(), serveOpts{
 				addr:      addr,
@@ -63,6 +70,7 @@ serve also reloads the templates cache when the file changes (e.g. after
 				templates: templates,
 				token:     resolveToken(tokenFlag),
 				messages:  expandHome(messages),
+				owner:     report.ParseOwner(firstNonEmpty(owner, os.Getenv("LEDGER_OWNER"))),
 			})
 		},
 	}
@@ -71,6 +79,7 @@ serve also reloads the templates cache when the file changes (e.g. after
 	cmd.Flags().StringVar(&templates, "templates", "templates/templates.json", "path to templates cache")
 	cmd.Flags().StringVar(&tokenFlag, "token", "", "shared bearer token (or set LEDGER_INGEST_TOKEN)")
 	cmd.Flags().StringVar(&messages, "messages", "", "also read SMS from the Mac's Messages database, e.g. ~/Library/Messages/chat.db")
+	cmd.Flags().StringVar(&owner, "owner", "", "your full name, to recognise transfers between your own accounts (or set LEDGER_OWNER)")
 	_ = cmd.MarkFlagRequired("db")
 	return cmd
 }
@@ -81,6 +90,7 @@ type serveOpts struct {
 	templates string
 	token     string
 	messages  string
+	owner     report.Owner
 }
 
 func resolveToken(flag string) string {
@@ -111,6 +121,7 @@ func runServe(ctx context.Context, w io.Writer, o serveOpts) error {
 		specStore: specStore,
 		specsPath: o.templates,
 		dbPath:    o.dbPath,
+		owner:     o.owner,
 		db:        db,
 		token:     o.token,
 		log:       log.New(w, "serve ", log.LstdFlags),
@@ -187,8 +198,9 @@ func macHostname() string {
 type ingestHandler struct {
 	mu        sync.RWMutex // guards specStore, which watch can swap
 	specStore *spec.Store
-	specsPath string // templates file to reload on change; "" disables
-	dbPath    string // shown in the dashboard's pending-queue hint
+	specsPath string       // templates file to reload on change; "" disables
+	dbPath    string       // shown in the dashboard's pending-queue hint
+	owner     report.Owner // recognises transfers between the owner's accounts
 	db        *store.Store
 	token     string
 	log       *log.Logger
@@ -300,9 +312,9 @@ func (h *ingestHandler) summary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	opt := report.Options{Range: report.ParseRange(q.Get("range"))}
+	opt := report.Options{Range: report.ParseRange(q.Get("range")), Owner: h.owner}
 	if days, _ := strconv.Atoi(q.Get("days")); days != 0 && q.Get("range") == "" {
-		opt = report.Options{Days: min(max(days, 7), 365)}
+		opt = report.Options{Days: min(max(days, 7), 365), Owner: h.owner}
 	}
 	now := time.Now()
 	if r.URL.Query().Get("demo") == "1" {
@@ -324,11 +336,13 @@ func (h *ingestHandler) summary(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s)
 }
 
-// transaction returns GET /api/transactions/{id}: one transaction with
-// its captured fields and original SMS, for the app's transaction view.
+// transaction serves /api/transactions/{id}. GET returns one transaction
+// with its captured fields, original SMS and transfer/duplicate status, for
+// the app's transaction view. POST {"excluded": true|false} records whether
+// the owner wants it left out of every total (e.g. a duplicate SMS).
 func (h *ingestHandler) transaction(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "GET only", http.StatusMethodNotAllowed)
+	if r.Method != http.MethodGet && r.Method != http.MethodPost {
+		http.Error(w, "GET or POST only", http.StatusMethodNotAllowed)
 		return
 	}
 	if !h.authorized(r) {
@@ -346,8 +360,24 @@ func (h *ingestHandler) transaction(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		writeJSON(w, http.StatusOK, report.NewDetail(tx, ""))
+		writeJSON(w, http.StatusOK, report.NewDetail(tx, "", report.ClassOf(report.Demo(time.Now()), report.Owner{}, id)))
 		return
+	}
+	if r.Method == http.MethodPost {
+		var body struct {
+			Excluded *bool `json:"excluded"`
+		}
+		if err := json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&body); err != nil || body.Excluded == nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": `send {"excluded": true} or {"excluded": false}`})
+			return
+		}
+		if err := h.db.SetExcluded(r.Context(), id, *body.Excluded); errors.Is(err, store.ErrNotFound) {
+			http.NotFound(w, r)
+			return
+		} else if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return
+		}
 	}
 	tx, importedAt, err := h.db.Transaction(r.Context(), id)
 	if errors.Is(err, store.ErrNotFound) {
@@ -358,7 +388,21 @@ func (h *ingestHandler) transaction(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, report.NewDetail(tx, importedAt))
+	all, err := h.db.Transactions(r.Context())
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, report.NewDetail(tx, importedAt, report.ClassOf(all, h.owner, id)))
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 func (h *ingestHandler) authorized(r *http.Request) bool {
