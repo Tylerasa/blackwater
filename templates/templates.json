@@ -2920,6 +2920,35 @@
     "direction": "credit",
     "version": 1
   },
+  "5460676c980441a1bfb1b57e847889ce8f6cd69782d1b8558a7335f956dc7492": {
+    "fingerprint": "5460676c980441a1bfb1b57e847889ce8f6cd69782d1b8558a7335f956dc7492",
+    "sender": "Fidelity",
+    "pattern": "^Credit Alert,\\s*Amount:\\s*GHS\\s*(?P\u003camount\u003e[0-9.,]+),\\s*Acct Num:\\s*(?P\u003caccount\u003e\\S+),\\s*Date:\\s*(?P\u003cdate\u003e\\d{2}-\\d{2}-\\d{4})\\s+(?P\u003ctime\u003e\\d{2}:\\d{2}:\\d{2}),\\s*Narration:\\s*(?P\u003cnarration\u003e.+?)\\s*,\\s*Current bal:\\s*GHS\\s*(?P\u003cbalance\u003e[0-9.,]+)\\.?\\s*$",
+    "fields": {
+      "account": {
+        "kind": "other",
+        "note": "masked account number"
+      },
+      "amount": {
+        "kind": "amount"
+      },
+      "balance": {
+        "kind": "balance"
+      },
+      "date": {
+        "kind": "date"
+      },
+      "narration": {
+        "kind": "counterparty",
+        "note": "narration including transfer reference and payer"
+      },
+      "time": {
+        "kind": "time"
+      }
+    },
+    "direction": "credit",
+    "version": 1
+  },
   "575194c87e683632386fa49b2f2e5856459ca2c29306a5e55ec99e98c617b783": {
     "fingerprint": "575194c87e683632386fa49b2f2e5856459ca2c29306a5e55ec99e98c617b783",
     "sender": "CalBank",
