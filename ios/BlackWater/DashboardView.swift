@@ -17,6 +17,7 @@ struct DashboardView: View {
     @State private var showSettings = false
     @State private var resetTask: Task<Void, Never>?
     @State private var openTransaction: TransactionRef?
+    @State private var openList: ListTarget?
     @AppStorage("blackwater.demo") private var demo = false
     @AppStorage("blackwater.range") private var range = "1m"
 
@@ -42,6 +43,9 @@ struct DashboardView: View {
         }
         .sheet(item: $openTransaction, onDismiss: { Task { await load() } }) { ref in
             TransactionView(id: ref.id, demo: demo)
+        }
+        .sheet(item: $openList, onDismiss: { Task { await load() } }) { target in
+            TransactionsListView(target: target, demo: demo)
         }
         .preferredColorScheme(.dark)
     }
@@ -91,6 +95,14 @@ struct DashboardView: View {
         withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) { selected = i }
     }
 
+    /// A tap on a bar (not a drag) lists what's in it.
+    private func openBar(_ s: Summary, _ i: Int) {
+        guard s.days.indices.contains(i) else { return }
+        select(nil)
+        let d = s.days[i]
+        openList = ListTarget(title: Dates.bar(d, bucket: s.bucket, long: true), from: d.date, to: d.to ?? d.date)
+    }
+
     /// After a finger lifts, hold the scrubbed day briefly, then go back to today.
     private func scheduleReset() {
         resetTask?.cancel()
@@ -114,7 +126,8 @@ struct DashboardView: View {
             rangePicker.padding(.bottom, 14)
             Group {
                 if let s = summary {
-                    BalanceChart(days: s.days, bucket: s.bucket, selected: selected, onSelect: select, onEnd: scheduleReset)
+                    BalanceChart(days: s.days, bucket: s.bucket, selected: selected, onSelect: select, onEnd: scheduleReset,
+                                 onTap: { i in openBar(s, i) })
                 } else {
                     Color.clear
                 }
@@ -281,10 +294,14 @@ struct DashboardView: View {
             HStack(spacing: 8) {
                 if let s = summary {
                     let totals = s.period ?? s.month
-                    pill("Spent \(periodLabel(s))", totals.out)
-                    pill("Received", totals.in)
-                    pill("Charges", totals.fees)
-                    pill("Between your accounts", totals.moved ?? 0)
+                    let label = periodLabel(s)
+                    let from = (s.period ?? s.month).from
+                    pill("Spent \(label)", totals.out) { openList = ListTarget(title: "Spent \(label)", from: from, kind: "out") }
+                    pill("Received", totals.in) { openList = ListTarget(title: "Received \(label)", from: from, kind: "in") }
+                    pill("Charges", totals.fees) { openList = ListTarget(title: "Charges \(label)", from: from, kind: "fees") }
+                    pill("Between your accounts", totals.moved ?? 0) {
+                        openList = ListTarget(title: "Between your accounts \(label)", from: from, kind: "moved")
+                    }
                 }
             }
             .padding(.horizontal, 16)
@@ -304,13 +321,17 @@ struct DashboardView: View {
         }
     }
 
-    private func pill(_ label: String, _ value: Int64) -> some View {
-        (Text(label + " ").foregroundColor(Palette.onPanel)
-            + Text("GHS " + Money.string(value)).foregroundColor(Palette.accent))
-            .font(.system(size: 13.5, weight: .semibold))
-            .padding(.horizontal, 13)
-            .padding(.vertical, 9)
-            .background(Palette.pill, in: Capsule())
+    private func pill(_ label: String, _ value: Int64, open: @escaping () -> Void) -> some View {
+        Button(action: open) {
+            (Text(label + " ").foregroundColor(Palette.onPanel)
+                + Text("GHS " + Money.string(value)).foregroundColor(Palette.accent))
+                .font(.system(size: 13.5, weight: .semibold))
+                .padding(.horizontal, 13)
+                .padding(.vertical, 9)
+                .background(Palette.pill, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Lists these transactions")
     }
 
     // MARK: - White sheet
@@ -339,10 +360,22 @@ struct DashboardView: View {
                             ? "No message has stated a balance yet."
                             : "No transactions yet. Share a MoMo or bank SMS from Messages, or turn on Show sample data in the menu.")
                     }
-                    ForEach(s.accounts) { AccountCard(account: $0, month: month) }
+                    ForEach(s.accounts) { a in
+                        Button { openList = ListTarget(title: a.name, account: a.id) } label: { AccountCard(account: a, month: month) }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Lists this account's transactions")
+                    }
                 }
                 .padding(.bottom, 18)
-                SectionTitle("Recent")
+                HStack(alignment: .firstTextBaseline) {
+                    SectionTitle("Recent")
+                    Spacer()
+                    Button("See all") { openList = ListTarget(title: "All transactions") }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Palette.moneyIn)
+                        .underline()
+                        .padding(.trailing, 4)
+                }
                 VStack(spacing: 8) {
                     if s.recent.isEmpty { EmptyText("Nothing yet.") }
                     ForEach(Array(s.recent.enumerated()), id: \.offset) { entry in
@@ -389,6 +422,7 @@ private struct BalanceChart: View {
     let selected: Int?
     let onSelect: (Int?) -> Void
     let onEnd: () -> Void
+    let onTap: (Int) -> Void
 
     var body: some View {
         GeometryReader { geo in
@@ -401,13 +435,21 @@ private struct BalanceChart: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { onSelect(g.index(at: $0.location.x)) }
-                    .onEnded { _ in onEnd() }
+                    .onEnded { v in
+                        // Barely moved: a tap, which opens the bar's transactions.
+                        if abs(v.translation.width) < 8 && abs(v.translation.height) < 8, let i = g.index(at: v.location.x) {
+                            onTap(i)
+                        } else {
+                            onEnd()
+                        }
+                    }
             )
         }
         .accessibilityElement()
         .accessibilityLabel("Balance at the end of each bar, with money spent in it")
         .accessibilityValue(accessibilityValue)
         .accessibilityHint("Swipe up or down to move between bars")
+        .accessibilityAction(named: "Show transactions") { onTap(selected ?? days.count - 1) }
         .accessibilityAdjustableAction { direction in
             let cur = selected ?? days.count - 1
             switch direction {
@@ -573,7 +615,7 @@ private struct AccountCard: View {
     }
 }
 
-private struct ItemCard: View {
+struct ItemCard: View {
     let item: Summary.Item
 
     var body: some View {

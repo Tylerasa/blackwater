@@ -352,3 +352,26 @@ func TestExcludeTransaction(t *testing.T) {
 		t.Errorf("missing field: got %d, want 400", bad.Code)
 	}
 }
+
+func TestTransactionsListEndpoint(t *testing.T) {
+	h := newTestHandler(t, "")
+	for i, amt := range []int64{1_000, 2_000, 3_000} {
+		if _, err := h.db.Insert(context.Background(), store.MessageHash("MobileMoney", strconv.Itoa(i)), normalize.Transaction{
+			Fingerprint: "fp", Sender: "MobileMoney", Direction: spec.DirectionDebit, Amount: amt, Currency: "GHS",
+			Timestamp: time.Now().Add(-time.Duration(i+1) * time.Hour),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var l report.List
+	rec := get(t, h.transactions, "/api/transactions?kind=out&limit=2", nil)
+	if err := json.Unmarshal(rec.Body.Bytes(), &l); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
+	}
+	if l.Count != 3 || len(l.Items) != 2 || l.Next != 2 || l.Totals.Out != 6_000 || l.Items[0].Amount != 1_000 {
+		t.Errorf("list: %+v", l)
+	}
+	if rec := get(t, h.transactions, "/api/transactions?demo=1", nil); rec.Code != http.StatusOK {
+		t.Errorf("demo list: %d", rec.Code)
+	}
+}

@@ -123,6 +123,25 @@ extension InboxStore {
     }
 }
 
+/// GET /api/transactions: one page of a group's transactions, newest first.
+struct TransactionList: Codable {
+    let items: [Summary.Item]
+    let count: Int
+    let totals: Summary.Totals
+    let next: Int?
+}
+
+/// Which transactions a list shows: a bar's dates, an account, or the kind
+/// behind a pill. Opened from the dashboard.
+struct ListTarget: Identifiable, Hashable {
+    let id = UUID()
+    var title: String
+    var from: String?
+    var to: String?
+    var account: String?
+    var kind: String? // "out", "in", "fees", "moved"; nil = all
+}
+
 /// GET /api/transactions/{id}: one transaction for the transaction view.
 struct TransactionDetail: Codable {
     let id: Int64
@@ -170,6 +189,27 @@ extension InboxStore {
             throw InboxError.server(status: http.statusCode, body: String(data: data, encoding: .utf8) ?? "(no body)")
         }
         return try JSONDecoder().decode(TransactionDetail.self, from: data)
+    }
+
+    static func transactions(_ target: ListTarget, offset: Int, demo: Bool) async throws -> TransactionList {
+        guard var components = URL(string: serverURL)
+            .flatMap({ URLComponents(url: $0.appendingPathComponent("api/transactions"), resolvingAgainstBaseURL: false) })
+        else { throw InboxError.badServerURL(serverURL) }
+        var items = [URLQueryItem(name: "offset", value: String(offset)), URLQueryItem(name: "limit", value: "50")]
+        for (k, v) in [("from", target.from), ("to", target.to), ("account", target.account), ("kind", target.kind)] {
+            if let v, !v.isEmpty { items.append(URLQueryItem(name: k, value: v)) }
+        }
+        if demo { items.append(URLQueryItem(name: "demo", value: "1")) }
+        components.queryItems = items
+        guard let url = components.url else { throw InboxError.badServerURL(serverURL) }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 8
+        if !token.isEmpty { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else {
+            throw InboxError.server(status: (resp as? HTTPURLResponse)?.statusCode ?? 0, body: String(data: data, encoding: .utf8) ?? "")
+        }
+        return try JSONDecoder().decode(TransactionList.self, from: data)
     }
 
     /// Count or don't count a transaction; returns it as stored.

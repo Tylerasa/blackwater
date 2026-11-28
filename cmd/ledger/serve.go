@@ -130,6 +130,7 @@ func runServe(ctx context.Context, w io.Writer, o serveOpts) error {
 	mux.HandleFunc("/health", h.health)
 	mux.HandleFunc("/ingest", h.ingest)
 	mux.HandleFunc("/api/summary", h.summary)
+	mux.HandleFunc("/api/transactions", h.transactions)
 	mux.HandleFunc("/api/transactions/", h.transaction)
 	mux.HandleFunc("/", h.dashboard)
 
@@ -334,6 +335,39 @@ func (h *ingestHandler) summary(w http.ResponseWriter, r *http.Request) {
 		s.DBPath = abs
 	}
 	writeJSON(w, http.StatusOK, s)
+}
+
+// transactions returns GET /api/transactions: one page of transactions,
+// newest first, filtered to a dashboard group. Query: from, to
+// (YYYY-MM-DD), account (account ID), kind (out|in|fees|moved), offset,
+// limit; demo=1 lists the sample data.
+func (h *ingestHandler) transactions(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "GET only", http.StatusMethodNotAllowed)
+		return
+	}
+	if !h.authorized(r) {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	q := r.URL.Query()
+	offset, _ := strconv.Atoi(q.Get("offset"))
+	limit, _ := strconv.Atoi(q.Get("limit"))
+	f := report.ListFilter{
+		From: q.Get("from"), To: q.Get("to"), Account: q.Get("account"), Kind: q.Get("kind"),
+		Offset: max(offset, 0), Limit: limit,
+	}
+	now := time.Now()
+	if q.Get("demo") == "1" {
+		writeJSON(w, http.StatusOK, report.BuildList(report.Demo(now), now, report.Owner{}, f))
+		return
+	}
+	txs, err := h.db.Transactions(r.Context())
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, report.BuildList(txs, now, h.owner, f))
 }
 
 // transaction serves /api/transactions/{id}. GET returns one transaction

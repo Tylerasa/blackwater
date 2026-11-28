@@ -10,6 +10,8 @@ import SwiftUI
 struct TransactionView: View {
     let id: Int64
     let demo: Bool
+    /// "xmark" when shown as a sheet, "arrow.left" when pushed from a list.
+    var closeIcon = "xmark"
 
     @Environment(\.dismiss) private var dismiss
     @State private var detail: TransactionDetail?
@@ -47,14 +49,14 @@ struct TransactionView: View {
         VStack(spacing: 0) {
             HStack {
                 Button { dismiss() } label: {
-                    Image(systemName: "xmark")
+                    Image(systemName: closeIcon)
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(Palette.ink)
                         .frame(width: 44, height: 44)
                         .background(Circle().fill(.white))
                         .shadow(color: Palette.panel.opacity(0.18), radius: 9, y: 4)
                 }
-                .accessibilityLabel("Close")
+                .accessibilityLabel(closeIcon == "xmark" ? "Close" : "Back")
                 Spacer()
             }
             .padding(.bottom, 18)

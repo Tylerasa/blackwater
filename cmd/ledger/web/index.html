@@ -131,8 +131,9 @@
 
   .pills { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
   .pills::-webkit-scrollbar { display: none; }
-  .pill { flex: none; background: var(--pill); border-radius: 999px; padding: 9px 13px; font-size: 13.5px; font-weight: 600; color: var(--on-panel); white-space: nowrap; }
+  .pill { flex: none; border: 0; font: inherit; cursor: pointer; background: var(--pill); border-radius: 999px; padding: 9px 13px; font-size: 13.5px; font-weight: 600; color: var(--on-panel); white-space: nowrap; }
   .pill b { color: var(--accent); font-weight: 600; margin-left: 4px; }
+  .pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   /* ---- white sheet ---- */
   .sheet { background: var(--sheet); border-radius: 28px 28px 0 0; margin-top: -1px; padding: 22px 16px calc(env(safe-area-inset-bottom, 0px) + 28px); position: relative; top: -14px; }
@@ -184,6 +185,23 @@
   .card.tappable { cursor: pointer; }
   .card.tappable:hover { background: #eef0e6; }
   .card.tappable:focus-visible { outline: 2px solid var(--money-in); outline-offset: 2px; }
+  .sec-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .link { border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--money-in); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 6px 4px; }
+  .link:focus-visible { outline: 2px solid var(--money-in); outline-offset: 2px; border-radius: 6px; }
+  #list { z-index: 10; }
+  #detail { z-index: 11; }
+  .l-top { background: var(--card); padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 18px; }
+  .l-title { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.01em; }
+  .l-sub { margin: 4px 0 14px; color: var(--ink-muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .l-kinds { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
+  .l-kinds::-webkit-scrollbar { display: none; }
+  .l-kinds button { flex: none; border: 1.5px solid #dcdfd5; background: #fff; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink-muted); padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+  .l-kinds button[aria-pressed="true"] { background: #173f1e; border-color: #173f1e; color: #fff; }
+  .l-kinds button:focus-visible { outline: 2px solid var(--money-in); outline-offset: 2px; }
+  .l-day { font-size: 13px; font-weight: 700; color: var(--ink-faint); margin: 18px 4px 8px; }
+  .l-day:first-child { margin-top: 4px; }
+  #l-items .card { margin-bottom: 8px; }
+  .more { display: block; width: 100%; border: 0; background: #eef0e8; border-radius: 999px; padding: 12px; font: inherit; font-weight: 600; color: var(--ink); cursor: pointer; margin-top: 8px; }
   .detail { position: fixed; inset: 0; z-index: 10; overflow-y: auto; background: var(--sheet); color: var(--ink); }
   @media (min-width: 520px) {
     .detail { inset: 32px auto 32px 50%; width: 440px; transform: translateX(-50%); border-radius: 36px; box-shadow: 0 30px 60px -20px rgba(23, 39, 24, .5); }
@@ -256,7 +274,7 @@
     <div id="notice"></div>
     <h2>Accounts</h2>
     <div class="list" id="accounts"></div>
-    <h2>Recent</h2>
+    <div class="sec-head"><h2>Recent</h2><button class="link" id="see-all">See all</button></div>
     <div class="list" id="recent"></div>
     <details>
       <summary>Chart as a table</summary>
@@ -265,6 +283,25 @@
         <tbody id="table"></tbody>
       </table>
     </details>
+  </section>
+
+  <section class="detail" id="list" role="dialog" aria-modal="true" aria-labelledby="l-title" hidden>
+    <div class="l-top">
+      <div class="d-bar">
+        <button class="round" id="l-back" aria-label="Back">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11.5 5.5 5 12l6.5 6.5"/></svg>
+        </button>
+      </div>
+      <h1 class="l-title" id="l-title"></h1>
+      <p class="l-sub" id="l-sub"></p>
+      <div class="l-kinds" id="l-kinds" role="group" aria-label="Show">
+        <button data-kind="">All</button><button data-kind="out">Spent</button><button data-kind="in">Received</button><button data-kind="fees">Charges</button><button data-kind="moved">Transfers</button>
+      </div>
+    </div>
+    <div class="d-body">
+      <div id="l-items" aria-live="polite"></div>
+      <button class="more" id="l-more" hidden>Load more</button>
+    </div>
   </section>
 
   <section class="detail" id="detail" role="dialog" aria-modal="true" aria-labelledby="d-amount" hidden>
@@ -502,10 +539,17 @@
     const r = chart.getBoundingClientRect();
     return Math.floor(((clientX - r.left) / r.width) * data.days.length);
   };
-  chart.addEventListener('pointerdown', (e) => { if (data) { select(indexAt(e.clientX)); } });
+  let press = null;
+  chart.addEventListener('pointerdown', (e) => { if (data) { press = { x: e.clientX, t: performance.now() }; select(indexAt(e.clientX)); } });
   chart.addEventListener('pointermove', (e) => { if (data && (e.pointerType === 'mouse' || e.buttons)) select(indexAt(e.clientX)); });
   chart.addEventListener('pointerleave', () => data && clearSelection(250));
-  chart.addEventListener('pointerup', (e) => { if (data && e.pointerType !== 'mouse') clearSelection(1600); });
+  chart.addEventListener('pointerup', (e) => {
+    if (!data) return;
+    const tap = press && Math.abs(e.clientX - press.x) < 8 && performance.now() - press.t < 450;
+    press = null;
+    if (tap) { const i = indexAt(e.clientX); clearSelection(0); openBar(Math.max(0, Math.min(data.days.length - 1, i))); return; }
+    if (e.pointerType !== 'mouse') clearSelection(1600);
+  });
   chart.addEventListener('pointercancel', () => data && clearSelection(0));
   chart.addEventListener('keydown', (e) => {
     if (!data) return;
@@ -513,6 +557,7 @@
     const moves = { ArrowLeft: cur - 1, ArrowRight: cur + 1, Home: 0, End: last };
     if (e.key in moves) { e.preventDefault(); select(moves[e.key]); }
     if (e.key === 'Escape') clearSelection(0);
+    if (e.key === 'Enter') { e.preventDefault(); openBar(cur); }
   });
   chart.addEventListener('blur', () => data && clearSelection(0));
 
@@ -543,9 +588,15 @@
     const periodLabel = data.period
       ? { '1m': 'in 30 days', '3m': 'in 3 months', '1y': 'in 12 months', all: 'since ' + monthYear.format(day(data.period.from)) }[data.range] || ''
       : 'in ' + monthName.format(day(data.month.from));
-    for (const [label, value] of [[`Spent ${periodLabel}`, period.out], ['Received', period.in], ['Charges', period.fees], ['Between your accounts', period.moved || 0]]) {
-      const p = el('span', 'pill', label);
+    for (const [label, value, kind, title] of [
+      [`Spent ${periodLabel}`, period.out, 'out', 'Spent'],
+      ['Received', period.in, 'in', 'Received'],
+      ['Charges', period.fees, 'fees', 'Charges'],
+      ['Between your accounts', period.moved || 0, 'moved', 'Between your accounts'],
+    ]) {
+      const p = el('button', 'pill', label);
       p.append(el('b', null, 'GHS ' + fmt(value)));
+      p.addEventListener('click', () => openList({ from: period.from, kind }, `${title} ${periodLabel}`));
       pills.append(p);
     }
 
@@ -581,40 +632,14 @@
       end.append(el('div', 'amount in', 'GHS ' + fmt(a.balance)),
         el('div', 'amount-sub', (a.monthChange >= 0 ? '↑ ' : '↓ ') + fmt(Math.abs(a.monthChange)) + ' in ' + month));
       c.append(main, end);
+      tappable(c, () => openList({ account: a.id }, a.name));
       accounts.append(c);
     }
 
     const recent = $('recent');
     recent.textContent = '';
     if (!data.recent.length) recent.append(el('p', 'empty', 'Nothing yet.'));
-    for (const t of data.recent) {
-      const isIn = t.direction === 'credit';
-      const c = el('div', 'card');
-      const tile = el('div', 'ticon');
-      tile.innerHTML = glyph(t.transfer ? 'transfer' : t.direction === 'fee' ? 'percent' : isIn ? 'down' : 'up');
-      tile.setAttribute('role', 'img');
-      tile.setAttribute('aria-label', t.transfer ? 'Transfer between your accounts' : t.direction === 'fee' ? 'Charge' : isIn ? 'Received' : 'Sent');
-      const main = el('div', 'card-main');
-      const who = t.counterparty || (t.direction === 'fee' ? 'Fee' : isIn ? 'Money received' : 'Payment');
-      const sub = el('div', 'card-sub', (t.time ? timeFmt.format(new Date(t.time)) + ' · ' : '') +
-        (t.transfer ? 'Transfer · ' + (isIn ? (t.transferWith || 'your account') + ' → ' + t.account : t.account + ' → ' + (t.transferWith || 'your account')) : t.account));
-      if (t.excluded) sub.prepend(el('span', 'flag', 'Not counted · '));
-      else if (t.duplicateOf) sub.prepend(el('span', 'flag', 'Possible duplicate · '));
-      main.append(el('div', 'card-title', who), sub);
-      const end = el('div', 'card-end');
-      end.append(el('div', 'amount' + (t.excluded ? ' excluded' : t.transfer ? ' moved' : isIn ? ' in' : ''),
-        (t.transfer ? '' : isIn ? '+' : '−') + fmt(t.amount)));
-      if (t.fee + t.tax > 0) end.append(el('div', 'amount-sub', 'fee ' + fmt(t.fee + t.tax)));
-      c.append(tile, main, end);
-      if (t.id) {
-        c.classList.add('tappable');
-        c.tabIndex = 0;
-        c.setAttribute('role', 'button');
-        c.addEventListener('click', () => openDetail(t.id));
-        c.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(t.id); } });
-      }
-      recent.append(c);
-    }
+    for (const t of data.recent) recent.append(txRow(t));
 
     const table = $('table');
     table.textContent = '';
@@ -664,6 +689,119 @@
     }
   }
 
+  // ---------- transaction rows and lists ----------
+  function tappable(card, open) {
+    card.classList.add('tappable');
+    card.tabIndex = 0;
+    card.setAttribute('role', 'button');
+    card.addEventListener('click', open);
+    card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+  }
+
+  // One transaction as a card, used by Recent and every list.
+  function txRow(t) {
+    const isIn = t.direction === 'credit';
+    const c = el('div', 'card');
+    const tile = el('div', 'ticon');
+    tile.innerHTML = glyph(t.transfer ? 'transfer' : t.direction === 'fee' ? 'percent' : isIn ? 'down' : 'up');
+    tile.setAttribute('role', 'img');
+    tile.setAttribute('aria-label', t.transfer ? 'Transfer between your accounts' : t.direction === 'fee' ? 'Charge' : isIn ? 'Received' : 'Sent');
+    const main = el('div', 'card-main');
+    const who = t.counterparty || (t.direction === 'fee' ? 'Fee' : isIn ? 'Money received' : 'Payment');
+    const sub = el('div', 'card-sub', (t.time ? timeFmt.format(new Date(t.time)) + ' · ' : '') +
+      (t.transfer ? 'Transfer · ' + (isIn ? (t.transferWith || 'your account') + ' → ' + t.account : t.account + ' → ' + (t.transferWith || 'your account')) : t.account));
+    if (t.excluded) sub.prepend(el('span', 'flag', 'Not counted · '));
+    else if (t.duplicateOf) sub.prepend(el('span', 'flag', 'Possible duplicate · '));
+    main.append(el('div', 'card-title', who), sub);
+    const end = el('div', 'card-end');
+    end.append(el('div', 'amount' + (t.excluded ? ' excluded' : t.transfer ? ' moved' : isIn ? ' in' : ''),
+      (t.transfer ? '' : isIn ? '+' : '−') + fmt(t.amount)));
+    if (t.fee + t.tax > 0) end.append(el('div', 'amount-sub', 'fee ' + fmt(t.fee + t.tax)));
+    c.append(tile, main, end);
+    if (t.id) tappable(c, () => openDetail(t.id));
+    return c;
+  }
+
+  // The list of a group: a bar's dates, an account, or a pill's kind.
+  const list = { filter: {}, title: '', offset: 0, loading: false };
+  const dayHeading = (iso) => {
+    const d = new Date(iso), today = new Date();
+    const key = (x) => x.toDateString();
+    const yesterday = new Date(today); yesterday.setDate(today.getDate() - 1);
+    if (key(d) === key(today)) return 'Today';
+    if (key(d) === key(yesterday)) return 'Yesterday';
+    return new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short',
+      ...(d.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}) }).format(d);
+  };
+
+  function openList(filter, title, fromHistory) {
+    list.filter = { ...filter };
+    list.title = title;
+    if (!fromHistory) history.pushState({ list: { filter: list.filter, title } }, '', '#list');
+    $('l-title').textContent = title;
+    $('list').hidden = false;
+    $('list').scrollTop = 0;
+    document.body.style.overflow = 'hidden';
+    loadList(true);
+    $('l-back').focus();
+  }
+
+  function closeList() {
+    $('list').hidden = true;
+    if ($('detail').hidden) document.body.style.overflow = '';
+  }
+
+  async function loadList(reset) {
+    if (list.loading) return;
+    list.loading = true;
+    if (reset) { list.offset = 0; $('l-items').textContent = ''; list.lastDay = ''; }
+    for (const b of $('l-kinds').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.kind === (list.filter.kind || '')));
+    const q = new URLSearchParams({ offset: list.offset, limit: 50 });
+    for (const k of ['from', 'to', 'account', 'kind']) if (list.filter[k]) q.set(k, list.filter[k]);
+    if (demo) q.set('demo', '1');
+    try {
+      const res = await fetch('/api/transactions?' + q, { headers: authHeaders(), cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const page = await res.json();
+      const t = page.totals, k = list.filter.kind || '';
+      const what = { out: `GHS ${fmt(t.out)} spent`, in: `GHS ${fmt(t.in)} received`, fees: `GHS ${fmt(t.fees)} in charges`,
+        moved: `GHS ${fmt(t.moved)} moved` }[k] || `GHS ${fmt(t.out)} spent · GHS ${fmt(t.in)} received`;
+      $('l-sub').textContent = `${page.count} transaction${page.count === 1 ? '' : 's'} · ${what}`;
+      const box = $('l-items');
+      if (reset && !page.items.length) box.append(el('p', 'empty', 'No transactions here.'));
+      for (const item of page.items) {
+        const heading = item.time ? dayHeading(item.time) : 'Undated';
+        if (heading !== list.lastDay) { box.append(el('h3', 'l-day', heading)); list.lastDay = heading; }
+        box.append(txRow(item));
+      }
+      list.offset = page.next || 0;
+      $('l-more').hidden = !page.next;
+    } catch (err) {
+      $('l-items').append(el('p', 'notice error', 'Couldn’t load transactions (' + err.message + ').'));
+    } finally {
+      list.loading = false;
+    }
+  }
+
+  $('l-kinds').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.dataset.kind === (list.filter.kind || '')) return;
+    list.filter.kind = b.dataset.kind || undefined;
+    history.replaceState({ list: { filter: list.filter, title: list.title } }, '', '#list');
+    loadList(true);
+  });
+  $('l-more').addEventListener('click', () => loadList(false));
+  new IntersectionObserver((entries) => { if (entries[0].isIntersecting && !$('l-more').hidden) loadList(false); })
+    .observe($('l-more'));
+  $('l-back').addEventListener('click', () => (history.state && history.state.list ? history.back() : closeList()));
+  $('see-all').addEventListener('click', () => openList({}, 'All transactions'));
+
+  // A tap on a bar (not a drag) lists what's in it.
+  function openBar(i) {
+    const d = data.days[i];
+    openList({ from: d.date, to: d.to || d.date }, barLabel(d, true));
+  }
+
   // ---------- transaction view ----------
   const fullDate = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   let detailOpener = null;
@@ -693,7 +831,7 @@
 
   function closeDetail() {
     $('detail').hidden = true;
-    document.body.style.overflow = '';
+    if ($('list').hidden) document.body.style.overflow = '';
     if (detailOpener && document.contains(detailOpener)) detailOpener.focus();
   }
 
@@ -806,11 +944,20 @@
   $('t-details').addEventListener('click', () => selectTab('details'));
   $('t-message').addEventListener('click', () => selectTab('message'));
   $('d-back').addEventListener('click', () => (history.state && history.state.tx ? history.back() : closeDetail()));
-  window.addEventListener('popstate', () => {
+  // History holds the stack: dashboard, then a list, then a transaction.
+  window.addEventListener('popstate', (e) => {
+    const st = e.state || {};
     const m = location.hash.match(/^#tx\/(\d+)$/);
-    if (m) openDetail(Number(m[1]), true); else if (!$('detail').hidden) closeDetail();
+    if (st.tx || m) { openDetail(st.tx || Number(m[1]), true); return; }
+    if (!$('detail').hidden) closeDetail();
+    if (st.list) { if ($('list').hidden) openList(st.list.filter, st.list.title, true); }
+    else if (!$('list').hidden) closeList();
   });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('detail').hidden) $('d-back').click(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!$('detail').hidden) $('d-back').click();
+    else if (!$('list').hidden) $('l-back').click();
+  });
 
   // ---------- menu ----------
   const menu = $('menu'), menuBtn = $('menu-btn');

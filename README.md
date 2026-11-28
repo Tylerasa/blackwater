@@ -230,8 +230,12 @@ summed across MTN MoMo, Ecobank, …) and a bar chart: each bar is the
 balance at its end, with the money spent in it as the darker base. Pick
 the range above the chart: **1M** (30 daily bars), **3M** and **1Y**
 (weekly bars) or **All** (monthly bars back to your first transaction);
-drag across it to see any bar's balance, spending and net change. Tap a
-transaction to open it: what happened and to whom, then its details (date,
+drag across it to see any bar's balance, spending and net change. Every group
+opens as a full list — tap a bar for that day, week or month, an account
+for its history, a pill for the transactions behind that total, or "See
+all" — newest first under day headings, with chips for spent, received,
+charges and transfers (`GET /api/transactions?from=&to=&account=&kind=`).
+Tap a transaction to open it: what happened and to whom, then its details (date,
 account, amount, fee, total, balance after, reference, transaction ID…)
 and the original SMS. Over a
 week or a month you usually spend more than you hold at its end, so on the
