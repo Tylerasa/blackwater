@@ -158,6 +158,7 @@ func IngestOne(
 	if err != nil {
 		return queue(OutcomeNormalizeFailed, err)
 	}
+	tx.Body = body
 	insertRes, err := db.Insert(ctx, msgHash, tx)
 	if err != nil {
 		res.Outcome = OutcomeStoreFailed

@@ -58,8 +58,8 @@ func TestBuild(t *testing.T) {
 		}
 	}
 	last := s.Days[9]
-	if last.Out != 5_038 || last.In != 0 {
-		t.Errorf("today in/out: got %d/%d, want 0/5038 (fees count as out)", last.In, last.Out)
+	if last.Out != 5_038 || last.In != 0 || last.Fees != 38 {
+		t.Errorf("today in/out/fees: got %d/%d/%d, want 0/5038/38 (fees count as out too)", last.In, last.Out, last.Fees)
 	}
 
 	if s.Month.In != 500_000 || s.Month.Out != 5_038+100+5_038 || s.Month.Fees != 38+100+38 || s.Month.Count != 4 {
@@ -75,7 +75,7 @@ func TestBuild(t *testing.T) {
 
 func TestBuildEmpty(t *testing.T) {
 	s := Build(nil, time.Date(2026, 11, 26, 0, 0, 0, 0, accra), Options{})
-	if s.Balance != nil || s.Change != nil || len(s.Days) != 40 || s.Days[0].Balance != nil {
+	if s.Balance != nil || s.Change != nil || len(s.Days) != 30 || s.Days[0].Balance != nil {
 		t.Errorf("empty ledger should have no balance and empty days: %+v", s)
 	}
 	if s.Accounts == nil || s.Recent == nil {
@@ -100,5 +100,57 @@ func TestDemoFillsTheChart(t *testing.T) {
 	}
 	if s.Month.Out == 0 || s.Month.In == 0 {
 		t.Errorf("demo month should have money in and out: %+v", s.Month)
+	}
+}
+
+func TestBuildRanges(t *testing.T) {
+	now := time.Date(2026, 11, 26, 18, 0, 0, 0, accra)
+	txs := []normalize.Transaction{
+		tx("2025-02-09T09:00:00Z", "MobileMoney", spec.DirectionCredit, 10_000, 0, 10_000, "JOHN DOE"),
+		tx("2026-11-20T08:00:00Z", "MobileMoney", spec.DirectionDebit, 2_000, 0, 8_000, "SHOP"),
+		tx("2026-11-24T08:00:00Z", "MobileMoney", spec.DirectionDebit, 1_000, 0, 7_000, "SHOP"),
+		tx("2026-11-26T08:00:00Z", "MobileMoney", spec.DirectionCredit, 500, 0, 7_500, "JANE DOE"),
+	}
+	cases := []struct {
+		r      Range
+		bucket string
+		bars   int
+		first  string
+	}{
+		{Range1M, "day", 30, "2026-10-28"},
+		{Range3M, "week", 13, "2026-08-28"},
+		{Range1Y, "week", 52, "2025-11-28"},
+		{RangeAll, "month", 22, "2025-02-01"},
+	}
+	for _, c := range cases {
+		s := Build(txs, now, Options{Range: c.r})
+		if s.Bucket != c.bucket || len(s.Days) != c.bars || s.Days[0].Date != c.first {
+			t.Errorf("%s: bucket %s, %d bars from %s; want %s, %d from %s", c.r, s.Bucket, len(s.Days), s.Days[0].Date, c.bucket, c.bars, c.first)
+			continue
+		}
+		last := s.Days[len(s.Days)-1]
+		if last.To != "2026-11-26" || last.Balance == nil || *last.Balance != 7_500 {
+			t.Errorf("%s: the last bar should end today at the current balance: %+v", c.r, last)
+		}
+		// The three November transactions are inside every range.
+		if s.Period.Out < 3_000 || s.Period.In < 500 {
+			t.Errorf("%s: period totals %+v miss November", c.r, s.Period)
+		}
+	}
+
+	week := Build(txs, now, Options{Range: Range3M})
+	lastWeek := week.Days[len(week.Days)-1] // 20–26 Nov
+	if lastWeek.Date != "2026-11-20" || lastWeek.Out != 3_000 || lastWeek.In != 500 {
+		t.Errorf("last week should hold the 20, 24 and 26 Nov transactions: %+v", lastWeek)
+	}
+	all := Build(txs, now, Options{Range: RangeAll})
+	if all.Days[0].In != 10_000 || all.Days[0].To != "2025-02-28" {
+		t.Errorf("first month bar should hold February 2025's credit: %+v", all.Days[0])
+	}
+	if all.Period.In != 10_500 || all.Change == nil || all.Change.Since != "2025-02-28" {
+		t.Errorf("All covers everything and measures change from the first month: %+v %+v", all.Period, all.Change)
+	}
+	if ParseRange("1Y") != Range1Y || ParseRange("bogus") != Range1M {
+		t.Error("ParseRange should accept any case and default to 1m")
 	}
 }

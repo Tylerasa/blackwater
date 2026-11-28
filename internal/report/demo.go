@@ -1,6 +1,7 @@
 package report
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/Tylerasa/blackwater/internal/normalize"
@@ -32,6 +33,8 @@ func Demo(now time.Time) []normalize.Transaction {
 			bal[sender] -= amount + fee
 		}
 		out = append(out, normalize.Transaction{
+			ID:           int64(len(out) + 1),
+			Body:         demoBody(sender, dir, amount, fee, bal[sender], who),
 			Fingerprint:  "demo",
 			Sender:       sender,
 			Timestamp:    t.UTC(),
@@ -87,6 +90,38 @@ func Demo(now time.Time) []normalize.Transaction {
 	}
 	return out
 }
+
+// DemoTransaction returns the sample transaction with the given ID, as
+// Demo(now) numbers them.
+func DemoTransaction(now time.Time, id int64) (normalize.Transaction, bool) {
+	txs := Demo(now)
+	if id < 1 || id > int64(len(txs)) {
+		return normalize.Transaction{}, false
+	}
+	return txs[id-1], true
+}
+
+// demoBody writes an SMS in the shape the real senders use, so the
+// transaction view's Message tab has something to show.
+func demoBody(sender string, dir spec.Direction, amount, fee, balance int64, who string) string {
+	g := func(p int64) string { return pesewasToGHS(p) }
+	if sender == "ECOBANK" {
+		verb := "Debited from"
+		if dir == spec.DirectionCredit {
+			verb = "Credited to"
+		}
+		return fmt.Sprintf("GHS %s %s ac ***0000 REF:DEMO %s. Your Available Balance is GHS %s. NEVER Share your PIN/OTP/Card Details.",
+			g(amount), verb, who, g(balance))
+	}
+	if dir == spec.DirectionCredit {
+		return fmt.Sprintf("Payment received for GHS %s from %s. Current Balance: GHS %s. Transaction ID: 5000000000.",
+			g(amount), who, g(balance))
+	}
+	return fmt.Sprintf("Payment made for GHS %s to %s. Current Balance: GHS %s. Transaction ID: 5000000000. Fee charged: GHS %s.",
+		g(amount), who, g(balance), g(fee))
+}
+
+func pesewasToGHS(p int64) string { return fmt.Sprintf("%d.%02d", p/100, p%100) }
 
 // lcg is a tiny deterministic random source; demo data must not change
 // between runs.

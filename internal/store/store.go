@@ -37,7 +37,8 @@ var schemaSQL string
 //
 // Version 2 added the pending table. It is a new CREATE TABLE IF NOT
 // EXISTS, so applying schema.sql on open is the whole migration.
-const currentSchemaVersion = 2
+// Version 3 added transactions.body; migrate adds the column to older DBs.
+const currentSchemaVersion = 3
 
 // Store owns the *sql.DB and the transactional helpers around it.
 type Store struct {
@@ -80,11 +81,40 @@ func (s *Store) migrate(ctx context.Context) error {
 	if _, err := s.db.ExecContext(ctx, schemaSQL); err != nil {
 		return fmt.Errorf("store: apply schema: %w", err)
 	}
+	// CREATE TABLE IF NOT EXISTS leaves an existing table alone, so
+	// columns added later have to be added to older DBs here.
+	if err := s.addColumnIfMissing(ctx, "transactions", "body", "TEXT"); err != nil {
+		return err
+	}
 	// Record which schema version this DB is at. INSERT OR IGNORE so
 	// re-opens are idempotent.
 	if _, err := s.db.ExecContext(ctx,
 		`INSERT OR IGNORE INTO schema_migrations(version) VALUES (?)`, currentSchemaVersion); err != nil {
 		return fmt.Errorf("store: record schema version: %w", err)
+	}
+	return nil
+}
+
+func (s *Store) addColumnIfMissing(ctx context.Context, table, column, decl string) error {
+	rows, err := s.db.QueryContext(ctx, `SELECT name FROM pragma_table_info(?)`, table)
+	if err != nil {
+		return fmt.Errorf("store: inspect %s: %w", table, err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return err
+		}
+		if name == column {
+			return nil
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if _, err := s.db.ExecContext(ctx, fmt.Sprintf(`ALTER TABLE %s ADD COLUMN %s %s`, table, column, decl)); err != nil {
+		return fmt.Errorf("store: add %s.%s: %w", table, column, err)
 	}
 	return nil
 }
@@ -109,7 +139,8 @@ type InsertResult struct {
 
 // Insert persists tx into the store keyed by messageHash. If a row with
 // the same messageHash already exists, Insert returns Inserted=false and
-// no error.
+// no error — and gives that row tx.Body if it has no text yet, which is
+// how rows stored before bodies were kept get theirs.
 func (s *Store) Insert(ctx context.Context, messageHash string, tx normalize.Transaction) (InsertResult, error) {
 	if messageHash == "" {
 		return InsertResult{}, errors.New("store: messageHash required")
@@ -126,11 +157,11 @@ func (s *Store) Insert(ctx context.Context, messageHash string, tx normalize.Tra
 INSERT OR IGNORE INTO transactions (
     message_hash, fingerprint, sender, timestamp, direction,
     amount_pesewas, currency, counterparty, reference,
-    balance_pesewas, fee_pesewas, tax_pesewas, raw_fields
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    balance_pesewas, fee_pesewas, tax_pesewas, raw_fields, body
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		messageHash, tx.Fingerprint, tx.Sender, timestamp, string(tx.Direction),
 		tx.Amount, tx.Currency, nullIfEmpty(tx.Counterparty), nullIfEmpty(tx.Reference),
-		tx.Balance, tx.Fee, tx.Tax, rawJSON,
+		tx.Balance, tx.Fee, tx.Tax, rawJSON, nullIfEmpty(tx.Body),
 	)
 	if err != nil {
 		return InsertResult{}, fmt.Errorf("store: insert: %w", err)
@@ -140,6 +171,13 @@ INSERT OR IGNORE INTO transactions (
 		return InsertResult{}, err
 	}
 	if rows == 0 {
+		if tx.Body != "" {
+			if _, err := s.db.ExecContext(ctx,
+				`UPDATE transactions SET body = ? WHERE message_hash = ? AND body IS NULL`,
+				tx.Body, messageHash); err != nil {
+				return InsertResult{}, fmt.Errorf("store: backfill body: %w", err)
+			}
+		}
 		return InsertResult{Inserted: false}, nil
 	}
 	id, err := res.LastInsertId()
@@ -199,7 +237,7 @@ func (s *Store) Count(ctx context.Context) (int, error) {
 // without a timestamp come first, with a zero Timestamp.
 func (s *Store) Transactions(ctx context.Context) ([]normalize.Transaction, error) {
 	rows, err := s.db.QueryContext(ctx, `
-SELECT fingerprint, sender, COALESCE(timestamp, ''), direction,
+SELECT id, fingerprint, sender, COALESCE(timestamp, ''), direction,
        amount_pesewas, currency, COALESCE(counterparty, ''), COALESCE(reference, ''),
        balance_pesewas, fee_pesewas, tax_pesewas
 FROM transactions ORDER BY timestamp, id`)
@@ -211,7 +249,7 @@ FROM transactions ORDER BY timestamp, id`)
 	for rows.Next() {
 		var tx normalize.Transaction
 		var ts, dir string
-		if err := rows.Scan(&tx.Fingerprint, &tx.Sender, &ts, &dir,
+		if err := rows.Scan(&tx.ID, &tx.Fingerprint, &tx.Sender, &ts, &dir,
 			&tx.Amount, &tx.Currency, &tx.Counterparty, &tx.Reference,
 			&tx.Balance, &tx.Fee, &tx.Tax); err != nil {
 			return nil, err
@@ -225,6 +263,42 @@ FROM transactions ORDER BY timestamp, id`)
 		out = append(out, tx)
 	}
 	return out, rows.Err()
+}
+
+// ErrNotFound means no transaction has the requested ID.
+var ErrNotFound = errors.New("store: transaction not found")
+
+// Transaction returns one stored transaction with everything kept about
+// it: captured fields, the SMS text (if stored), and when it was imported.
+func (s *Store) Transaction(ctx context.Context, id int64) (normalize.Transaction, string, error) {
+	var tx normalize.Transaction
+	var ts, dir, raw, importedAt string
+	err := s.db.QueryRowContext(ctx, `
+SELECT id, fingerprint, sender, COALESCE(timestamp, ''), direction,
+       amount_pesewas, currency, COALESCE(counterparty, ''), COALESCE(reference, ''),
+       balance_pesewas, fee_pesewas, tax_pesewas, COALESCE(raw_fields, ''),
+       COALESCE(body, ''), imported_at
+FROM transactions WHERE id = ?`, id).Scan(&tx.ID, &tx.Fingerprint, &tx.Sender, &ts, &dir,
+		&tx.Amount, &tx.Currency, &tx.Counterparty, &tx.Reference,
+		&tx.Balance, &tx.Fee, &tx.Tax, &raw, &tx.Body, &importedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return tx, "", ErrNotFound
+	}
+	if err != nil {
+		return tx, "", fmt.Errorf("store: transaction %d: %w", id, err)
+	}
+	tx.Direction = spec.Direction(dir)
+	if ts != "" {
+		if tx.Timestamp, err = time.Parse(time.RFC3339, ts); err != nil {
+			return tx, "", fmt.Errorf("store: transaction timestamp %q: %w", ts, err)
+		}
+	}
+	if raw != "" {
+		if err := json.Unmarshal([]byte(raw), &tx.RawFields); err != nil {
+			return tx, "", fmt.Errorf("store: transaction %d raw fields: %w", id, err)
+		}
+	}
+	return tx, importedAt, nil
 }
 
 // PendingMessage is a message waiting in the pending table for a spec

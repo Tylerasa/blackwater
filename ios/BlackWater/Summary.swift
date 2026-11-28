@@ -14,11 +14,18 @@ struct Summary: Codable {
     let balance: Int64?
     let change: Change?
     let accounts: [Account]
+    let range: String?
+    /// What one bar covers: "day", "week" or "month".
+    let bucket: String?
+    /// The chart's bars, oldest first; each covers `date` through `to`.
     let days: [Day]
+    /// Totals for the whole chart range.
+    let period: Totals?
     let month: Totals
     let recent: [Item]
     let count: Int
     let pending: Int
+    let dbPath: String?
 
     struct Change: Codable {
         let amount: Int64
@@ -36,8 +43,11 @@ struct Summary: Codable {
 
     struct Day: Codable {
         let date: String
+        let to: String?
         let `in`: Int64
         let out: Int64
+        /// Fees, charges and taxes (also counted in `out`); nil from older servers.
+        let fees: Int64?
         let balance: Int64?
     }
 
@@ -50,6 +60,8 @@ struct Summary: Codable {
     }
 
     struct Item: Codable {
+        /// Row ID for GET /api/transactions/{id}; nil from older servers.
+        let id: Int64?
         let time: String
         let direction: String
         let amount: Int64
@@ -66,9 +78,10 @@ struct Summary: Codable {
 // Lives here rather than in InboxStore.swift because the Share Extension
 // compiles InboxStore.swift too, and it has no Summary type.
 extension InboxStore {
-    /// Fetch the dashboard numbers. `demo` asks the server for made-up
-    /// data so the screens can be seen before the ledger has history.
-    static func summary(demo: Bool) async throws -> Summary {
+    /// Fetch the dashboard numbers for a chart range ("1m", "3m", "1y",
+    /// "all"). `demo` asks the server for made-up data so the screens can be
+    /// seen before the ledger has history.
+    static func summary(range: String, demo: Bool) async throws -> Summary {
         guard !serverURL.isEmpty else {
             throw InboxError.serverURLNotSet
         }
@@ -77,8 +90,9 @@ extension InboxStore {
         else {
             throw InboxError.badServerURL(serverURL)
         }
+        components.queryItems = [URLQueryItem(name: "range", value: range)]
         if demo {
-            components.queryItems = [URLQueryItem(name: "demo", value: "1")]
+            components.queryItems?.append(URLQueryItem(name: "demo", value: "1"))
         }
         guard let url = components.url else {
             throw InboxError.badServerURL(serverURL)
@@ -100,6 +114,51 @@ extension InboxStore {
         } catch {
             throw InboxError.transport("decode: \(error.localizedDescription)")
         }
+    }
+}
+
+/// GET /api/transactions/{id}: one transaction for the transaction view.
+struct TransactionDetail: Codable {
+    let id: Int64
+    let time: String
+    let direction: String
+    let amount: Int64
+    let fee: Int64
+    let tax: Int64
+    let total: Int64
+    let balance: Int64?
+    let currency: String
+    let counterparty: String
+    let reference: String
+    let account: String
+    let accountId: String
+    let sender: String
+    let fields: [Field]
+    let body: String
+
+    struct Field: Codable, Hashable {
+        let label: String
+        let value: String
+    }
+}
+
+extension InboxStore {
+    static func transaction(id: Int64, demo: Bool) async throws -> TransactionDetail {
+        guard !serverURL.isEmpty else { throw InboxError.serverURLNotSet }
+        guard var components = URL(string: serverURL)
+            .flatMap({ URLComponents(url: $0.appendingPathComponent("api/transactions/\(id)"), resolvingAgainstBaseURL: false) })
+        else { throw InboxError.badServerURL(serverURL) }
+        if demo { components.queryItems = [URLQueryItem(name: "demo", value: "1")] }
+        guard let url = components.url else { throw InboxError.badServerURL(serverURL) }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 8
+        if !token.isEmpty { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        guard let http = resp as? HTTPURLResponse else { throw InboxError.transport("no HTTP response") }
+        guard http.statusCode == 200 else {
+            throw InboxError.server(status: http.statusCode, body: String(data: data, encoding: .utf8) ?? "(no body)")
+        }
+        return try JSONDecoder().decode(TransactionDetail.self, from: data)
     }
 }
 
@@ -153,6 +212,34 @@ enum Dates {
 
     static func monthName(_ d: Date) -> String {
         d.formatted(.dateTime.month(.abbreviated))
+    }
+
+    static func monthYear(_ d: Date, long: Bool = false) -> String {
+        d.formatted(.dateTime.month(long ? .wide : .abbreviated).year())
+    }
+
+    /// What one bar covers: "8 Nov", "20–26 Nov", "Nov 2025" (long: with
+    /// the year, or the full month name).
+    static func bar(_ day: Summary.Day, bucket: String?, long: Bool = false) -> String {
+        guard let from = Dates.day(day.date) else { return day.date }
+        let to = day.to.flatMap(Dates.day) ?? from
+        switch bucket {
+        case "month":
+            return monthYear(from, long: long)
+        case "week":
+            let cal = Calendar.current
+            let start = cal.component(.month, from: from) == cal.component(.month, from: to)
+                ? "\(cal.component(.day, from: from))"
+                : short(from)
+            return start + "–" + (long ? Dates.long(to) : short(to))
+        default:
+            return long ? Dates.long(from) : short(from)
+        }
+    }
+
+    /// "Saturday, 28 November 2026 at 13:19"
+    static func full(_ d: Date) -> String {
+        d.formatted(.dateTime.weekday(.wide).day().month(.wide).year().hour().minute())
     }
 
     static func time(_ d: Date) -> String {

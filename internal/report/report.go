@@ -8,7 +8,6 @@
 package report
 
 import (
-	"math"
 	"sort"
 	"strings"
 	"time"
@@ -25,11 +24,19 @@ type Summary struct {
 	Balance     *int64    `json:"balance"` // sum of each account's latest balance; nil if none known
 	Change      *Change   `json:"change,omitempty"`
 	Accounts    []Account `json:"accounts"`
-	Days        []Day     `json:"days"`
-	Month       Totals    `json:"month"`
-	Recent      []Item    `json:"recent"`
-	Count       int       `json:"count"`   // all stored transactions
-	Pending     int       `json:"pending"` // messages waiting for a spec
+	Range       Range     `json:"range"`
+	Bucket      string    `json:"bucket"` // what one bar covers: day, week or month
+	// Days are the chart's bars, oldest first. The name predates ranges:
+	// each covers a day, a week or a month (Bucket), from Date to To.
+	Days    []Day  `json:"days"`
+	Period  Totals `json:"period"` // the whole chart range
+	Month   Totals `json:"month"`
+	Recent  []Item `json:"recent"`
+	Count   int    `json:"count"`   // all stored transactions
+	Pending int    `json:"pending"` // messages waiting for a spec
+	// DBPath is the ledger file the server reads, so clients can show the
+	// exact `ledger generate --db <path>` command for the pending queue.
+	DBPath string `json:"dbPath,omitempty"`
 }
 
 // Change compares today's balance with the balance on an earlier day.
@@ -50,10 +57,12 @@ type Account struct {
 
 // Day is one bar of the chart.
 type Day struct {
-	Date    string `json:"date"` // YYYY-MM-DD in the server's time zone
+	Date    string `json:"date"` // first day covered, YYYY-MM-DD in the server's time zone
+	To      string `json:"to"`   // last day covered (same as Date for daily bars)
 	In      int64  `json:"in"`
 	Out     int64  `json:"out"`
-	Balance *int64 `json:"balance"` // end-of-day total; nil before any balance is known
+	Fees    int64  `json:"fees"`    // fees, charges and taxes; also counted in Out
+	Balance *int64 `json:"balance"` // total at the end of the bar; nil before any balance is known
 }
 
 // Totals sums a period.
@@ -67,6 +76,7 @@ type Totals struct {
 
 // Item is one transaction in the recent list.
 type Item struct {
+	ID           int64  `json:"id"`   // for GET /api/transactions/{id}
 	Time         string `json:"time"` // RFC 3339, "" if unknown
 	Direction    string `json:"direction"`
 	Amount       int64  `json:"amount"`
@@ -77,10 +87,30 @@ type Item struct {
 	Account      string `json:"account"`
 }
 
+// Range is how far back the chart reaches.
+type Range string
+
+const (
+	Range1M  Range = "1m"  // 30 daily bars
+	Range3M  Range = "3m"  // 13 weekly bars
+	Range1Y  Range = "1y"  // 52 weekly bars
+	RangeAll Range = "all" // monthly bars back to the first transaction
+)
+
+// ParseRange reads a ?range= value; anything unknown is Range1M.
+func ParseRange(v string) Range {
+	switch r := Range(strings.ToLower(v)); r {
+	case Range3M, Range1Y, RangeAll:
+		return r
+	}
+	return Range1M
+}
+
 // Options tunes Build.
 type Options struct {
-	Days   int // bars in the chart; default 40
-	Recent int // items in the recent list; default 20
+	Range  Range // default Range1M
+	Days   int   // daily bars instead of Range, when Range is empty
+	Recent int   // items in the recent list; default 20
 }
 
 // moneyIn and moneyOut define what counts as money in and out. Fees and
@@ -109,27 +139,17 @@ func fees(tx normalize.Transaction) int64 {
 }
 
 // Build computes the dashboard from transactions sorted oldest first (as
-// store.Transactions returns them). Days are bucketed in now's location.
+// store.Transactions returns them). Bars are bucketed in now's location.
 func Build(txs []normalize.Transaction, now time.Time, opt Options) Summary {
-	if opt.Days <= 0 {
-		opt.Days = 40
-	}
 	if opt.Recent <= 0 {
 		opt.Recent = 20
 	}
+	if opt.Range == "" && opt.Days <= 0 {
+		opt.Range = Range1M
+	}
 	loc := now.Location()
 	today := dayStart(now, loc)
-	first := today.AddDate(0, 0, -(opt.Days - 1))
 	monthStart := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, loc)
-
-	s := Summary{
-		GeneratedAt: now.UTC().Format(time.RFC3339),
-		Currency:    "GHS",
-		Count:       len(txs),
-		Accounts:    []Account{},
-		Recent:      []Item{},
-		Month:       Totals{From: monthStart.Format("2006-01-02")},
-	}
 
 	dated := make([]normalize.Transaction, 0, len(txs))
 	for _, tx := range txs {
@@ -138,11 +158,40 @@ func Build(txs []normalize.Transaction, now time.Time, opt Options) Summary {
 		}
 	}
 	sort.SliceStable(dated, func(i, j int) bool { return dated[i].Timestamp.Before(dated[j].Timestamp) })
+	var firstTx time.Time
+	if len(dated) > 0 {
+		firstTx = dated[0].Timestamp.In(loc)
+	}
+	starts, end, bucket := buckets(opt, today, firstTx)
+	n := len(starts)
+	next := func(i int) time.Time {
+		if i+1 < n {
+			return starts[i+1]
+		}
+		return end
+	}
 
-	// Walk transactions in time order, closing each chart day as we pass
-	// it so its balance is the end-of-day value. A balance of 0 means the
-	// message didn't state one (see normalize.Transaction), so it never
-	// overwrites a known balance.
+	s := Summary{
+		GeneratedAt: now.UTC().Format(time.RFC3339),
+		Currency:    "GHS",
+		Count:       len(txs),
+		Accounts:    []Account{},
+		Recent:      []Item{},
+		Range:       opt.Range,
+		Bucket:      bucket,
+		Days:        make([]Day, n),
+		Period:      Totals{From: starts[0].Format("2006-01-02")},
+		Month:       Totals{From: monthStart.Format("2006-01-02")},
+	}
+	for i := range s.Days {
+		s.Days[i].Date = starts[i].Format("2006-01-02")
+		s.Days[i].To = next(i).AddDate(0, 0, -1).Format("2006-01-02")
+	}
+
+	// Walk transactions in time order, closing each bar as we pass it so
+	// its balance is the value at its end. A balance of 0 means the message
+	// didn't state one (see normalize.Transaction), so it never overwrites
+	// a known balance.
 	accounts := map[string]*Account{}
 	var order []string
 	latest := map[string]int64{}
@@ -156,20 +205,16 @@ func Build(txs []normalize.Transaction, now time.Time, opt Options) Summary {
 		}
 		return &t
 	}
-	s.Days = make([]Day, opt.Days)
-	for i := range s.Days {
-		s.Days[i].Date = first.AddDate(0, 0, i).Format("2006-01-02")
-	}
-	dayIdx := 0
-	closeDaysBefore := func(t time.Time) {
-		for dayIdx < opt.Days && !t.Before(first.AddDate(0, 0, dayIdx+1)) {
-			s.Days[dayIdx].Balance = total()
-			dayIdx++
+	bar := 0
+	closeBarsBefore := func(t time.Time) {
+		for bar < n && !t.Before(next(bar)) {
+			s.Days[bar].Balance = total()
+			bar++
 		}
 	}
 	for _, tx := range dated {
 		local := tx.Timestamp.In(loc)
-		closeDaysBefore(local)
+		closeBarsBefore(local)
 		id, name := accountOf(tx.Sender)
 		a := accounts[id]
 		if a == nil {
@@ -185,32 +230,26 @@ func Build(txs []normalize.Transaction, now time.Time, opt Options) Summary {
 		}
 		if !local.Before(monthStart) {
 			a.MonthChange += moneyIn(tx) - moneyOut(tx)
-			s.Month.In += moneyIn(tx)
-			s.Month.Out += moneyOut(tx)
-			s.Month.Fees += fees(tx)
-			s.Month.Count++
+			addTotals(&s.Month, tx)
 		}
-		// Round, not truncate: a day is 23 or 25 hours across a DST change.
-		if d := int(math.Round(dayStart(local, loc).Sub(first).Hours() / 24)); d >= 0 && d < opt.Days {
-			s.Days[d].In += moneyIn(tx)
-			s.Days[d].Out += moneyOut(tx)
+		if !local.Before(starts[0]) && local.Before(end) {
+			addTotals(&s.Period, tx)
+			i := sort.Search(n, func(i int) bool { return starts[i].After(local) }) - 1
+			s.Days[i].In += moneyIn(tx)
+			s.Days[i].Out += moneyOut(tx)
+			s.Days[i].Fees += fees(tx)
 		}
 	}
-	for ; dayIdx < opt.Days; dayIdx++ {
-		s.Days[dayIdx].Balance = total()
+	for ; bar < n; bar++ {
+		s.Days[bar].Balance = total()
 	}
 	s.Balance = total()
 
-	// Change since the earliest chart day that had a balance, or 30 days
-	// back if the chart reaches that far.
+	// Change since the end of the first bar that had a balance.
 	if s.Balance != nil {
-		from := opt.Days - 31
-		if from < 0 {
-			from = 0
-		}
-		for i := from; i < opt.Days-1; i++ {
+		for i := 0; i < n-1; i++ {
 			if b := s.Days[i].Balance; b != nil {
-				s.Change = &Change{Amount: *s.Balance - *b, Since: s.Days[i].Date}
+				s.Change = &Change{Amount: *s.Balance - *b, Since: s.Days[i].To}
 				break
 			}
 		}
@@ -235,8 +274,53 @@ func Build(txs []normalize.Transaction, now time.Time, opt Options) Summary {
 	return s
 }
 
+func addTotals(t *Totals, tx normalize.Transaction) {
+	t.In += moneyIn(tx)
+	t.Out += moneyOut(tx)
+	t.Fees += fees(tx)
+	t.Count++
+}
+
+// buckets returns the first day of each bar, the day after the last bar,
+// and what one bar covers. The last bar always ends today.
+func buckets(opt Options, today, firstTx time.Time) ([]time.Time, time.Time, string) {
+	end := today.AddDate(0, 0, 1)
+	stepped := func(count, days int) []time.Time {
+		starts := make([]time.Time, count)
+		for i := range starts {
+			starts[i] = end.AddDate(0, 0, -days*(count-i))
+		}
+		return starts
+	}
+	switch opt.Range {
+	case "":
+		return stepped(opt.Days, 1), end, "day"
+	case Range3M:
+		return stepped(13, 7), end, "week"
+	case Range1Y:
+		return stepped(52, 7), end, "week"
+	case RangeAll:
+		first := time.Date(today.Year(), today.Month()-11, 1, 0, 0, 0, 0, today.Location())
+		if !firstTx.IsZero() {
+			first = time.Date(firstTx.Year(), firstTx.Month(), 1, 0, 0, 0, 0, today.Location())
+		}
+		last := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, today.Location())
+		if !first.Before(last) {
+			first = last.AddDate(0, -1, 0) // at least two bars
+		}
+		var starts []time.Time
+		for m := first; !m.After(last); m = m.AddDate(0, 1, 0) {
+			starts = append(starts, m)
+		}
+		return starts, end, "month"
+	default:
+		return stepped(30, 1), end, "day"
+	}
+}
+
 func item(tx normalize.Transaction) Item {
 	it := Item{
+		ID:           tx.ID,
 		Direction:    string(tx.Direction),
 		Amount:       tx.Amount,
 		Fee:          tx.Fee,

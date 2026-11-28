@@ -24,6 +24,7 @@ import (
 // values mean "not present in the message", not "zero pesewas" — if that
 // ambiguity ever matters, check RawFields for the raw string.
 type Transaction struct {
+	ID           int64 // row ID; set only when read back from the store
 	Fingerprint  string
 	Sender       string
 	Timestamp    time.Time
@@ -36,6 +37,7 @@ type Transaction struct {
 	Fee          int64
 	Tax          int64
 	RawFields    map[string]string // audit trail of what came out of spec.Execute
+	Body         string            // the original SMS text, so the app can show it
 }
 
 // Amounts helpers: turn pesewas back to a display string like "12.34".

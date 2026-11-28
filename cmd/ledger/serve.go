@@ -110,6 +110,7 @@ func runServe(ctx context.Context, w io.Writer, o serveOpts) error {
 	h := &ingestHandler{
 		specStore: specStore,
 		specsPath: o.templates,
+		dbPath:    o.dbPath,
 		db:        db,
 		token:     o.token,
 		log:       log.New(w, "serve ", log.LstdFlags),
@@ -118,6 +119,7 @@ func runServe(ctx context.Context, w io.Writer, o serveOpts) error {
 	mux.HandleFunc("/health", h.health)
 	mux.HandleFunc("/ingest", h.ingest)
 	mux.HandleFunc("/api/summary", h.summary)
+	mux.HandleFunc("/api/transactions/", h.transaction)
 	mux.HandleFunc("/", h.dashboard)
 
 	srv := &http.Server{
@@ -186,6 +188,7 @@ type ingestHandler struct {
 	mu        sync.RWMutex // guards specStore, which watch can swap
 	specStore *spec.Store
 	specsPath string // templates file to reload on change; "" disables
+	dbPath    string // shown in the dashboard's pending-queue hint
 	db        *store.Store
 	token     string
 	log       *log.Logger
@@ -284,8 +287,9 @@ func (h *ingestHandler) dashboard(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(dashboardHTML)
 }
 
-// summary returns the dashboard numbers. ?days=N sets the number of chart
-// bars (7–365, default 40); ?demo=1 returns made-up data instead.
+// summary returns the dashboard numbers. ?range=1m|3m|1y|all picks the
+// chart range (default 1m); ?days=N asks for N daily bars instead (7–365);
+// ?demo=1 returns made-up data.
 func (h *ingestHandler) summary(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "GET only", http.StatusMethodNotAllowed)
@@ -295,11 +299,11 @@ func (h *ingestHandler) summary(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	days, _ := strconv.Atoi(r.URL.Query().Get("days"))
-	if days != 0 {
-		days = min(max(days, 7), 365)
+	q := r.URL.Query()
+	opt := report.Options{Range: report.ParseRange(q.Get("range"))}
+	if days, _ := strconv.Atoi(q.Get("days")); days != 0 && q.Get("range") == "" {
+		opt = report.Options{Days: min(max(days, 7), 365)}
 	}
-	opt := report.Options{Days: days}
 	now := time.Now()
 	if r.URL.Query().Get("demo") == "1" {
 		s := report.Build(report.Demo(now), now, opt)
@@ -314,7 +318,47 @@ func (h *ingestHandler) summary(w http.ResponseWriter, r *http.Request) {
 	}
 	s := report.Build(txs, now, opt)
 	s.Pending, _ = h.db.PendingCount(r.Context())
+	if abs, err := filepath.Abs(h.dbPath); err == nil {
+		s.DBPath = abs
+	}
 	writeJSON(w, http.StatusOK, s)
+}
+
+// transaction returns GET /api/transactions/{id}: one transaction with
+// its captured fields and original SMS, for the app's transaction view.
+func (h *ingestHandler) transaction(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "GET only", http.StatusMethodNotAllowed)
+		return
+	}
+	if !h.authorized(r) {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	id, err := strconv.ParseInt(strings.TrimPrefix(r.URL.Path, "/api/transactions/"), 10, 64)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if r.URL.Query().Get("demo") == "1" {
+		tx, ok := report.DemoTransaction(time.Now(), id)
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		writeJSON(w, http.StatusOK, report.NewDetail(tx, ""))
+		return
+	}
+	tx, importedAt, err := h.db.Transaction(r.Context(), id)
+	if errors.Is(err, store.ErrNotFound) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, report.NewDetail(tx, importedAt))
 }
 
 func (h *ingestHandler) authorized(r *http.Request) bool {

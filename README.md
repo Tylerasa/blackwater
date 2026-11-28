@@ -134,6 +134,14 @@ ledger generate --input dump.xml --refit-only
 ledger generate --input dump.xml --yes
 ```
 
+**What gets a spec.** A message with no amount at all (codes, notices,
+greetings) can't move money, so it never waits for a spec: `ingest` and
+`serve` count it as "not a transaction" and `generate` skips its shape.
+Before asking Claude for a new shape, `generate` checks whether a cached
+spec from the same sender already fits it — the same Ecobank credit with a
+different payer line, say — and reuses it without a request. `--limit`
+counts Claude requests, so reuses don't use it up.
+
 **Model.** Defaults to `claude-haiku-4-5-20251001` — fast, cheap (~$1/$5
 per Mtok), and easily strong enough for regex generation. Override with
 `LEDGER_MODEL=claude-sonnet-4-6` if a template resists Haiku.
@@ -218,11 +226,18 @@ over/under-masking:
 BlackWater iOS app opens to the same dashboard, drawn natively.
 
 It shows your balance (the latest balance each account's SMS stated,
-summed across MTN MoMo, Ecobank, …), one bar per day for the last 40
-days — the bar is the end-of-day balance, the darker base is money spent
-that day — and this month's spending, income and fees, then your accounts
-and recent transactions. Drag across the chart to see any day. A "Daily
-table" under the transactions lists the same numbers.
+summed across MTN MoMo, Ecobank, …) and a bar chart: each bar is the
+balance at its end, with the money spent in it as the darker base. Pick
+the range above the chart: **1M** (30 daily bars), **3M** and **1Y**
+(weekly bars) or **All** (monthly bars back to your first transaction);
+drag across it to see any bar's balance, spending and net change. Tap a
+transaction to open it: what happened and to whom, then its details (date,
+account, amount, fee, total, balance after, reference, transaction ID…)
+and the original SMS. Over a
+week or a month you usually spend more than you hold at its end, so on the
+longer ranges the dark part fills most of each bar. The pills (spent,
+received, charges) total the selected range. Then come your accounts and latest transactions; "Chart as a table"
+lists every bar's numbers.
 
 The page refreshes every 20 seconds, so a message shared from the phone
 — or picked up from the Mac's Messages database with `serve --messages` —
@@ -259,6 +274,13 @@ moves them into `transactions`.
 
 Specs with direction `info` (promos, login codes, service notices) are
 recognised but never stored: they are not transactions.
+
+Each transaction also keeps its original SMS text (`body`), which the
+dashboard's transaction view shows under **Message**. Rows stored before
+that column existed get their text filled in the next time the same SMS is
+ingested — `serve --messages` re-reads the history at startup, so a
+restart is enough. `GET /api/transactions/{id}` returns one transaction
+with its captured fields and text.
 
 No app-level encryption in this milestone — rely on OS-level full-disk
 encryption (Android, macOS FileVault, BitLocker) which is on by default

@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -229,5 +231,71 @@ func TestPendingQueueDequeue(t *testing.T) {
 	// Dequeuing something that isn't there is fine.
 	if err := s.Dequeue(ctx, p.MessageHash); err != nil {
 		t.Errorf("second dequeue: %v", err)
+	}
+}
+
+func TestTransactionKeepsBodyAndBackfills(t *testing.T) {
+	s := newStore(t)
+	ctx := context.Background()
+	tx := normalize.Transaction{
+		Fingerprint: "fp", Sender: "MobileMoney", Direction: spec.DirectionDebit, Amount: 4_516, Fee: 33,
+		Currency: "GHS", Timestamp: time.Date(2026, 11, 28, 13, 19, 0, 0, time.UTC),
+		RawFields: map[string]string{"amount": "45.16", "transaction_id": "50000000001"},
+	}
+	hash := MessageHash("MobileMoney", "Payment for GHS 45.16 to PHARMACY.")
+
+	// Stored before bodies were kept: no text.
+	r, err := s.Insert(ctx, hash, tx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := s.Transaction(ctx, r.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Body != "" || got.RawFields["transaction_id"] != "50000000001" || got.Fee != 33 {
+		t.Fatalf("read back: %+v", got)
+	}
+
+	// The same message seen again with its text fills the gap.
+	tx.Body = "Payment for GHS 45.16 to PHARMACY."
+	if r2, err := s.Insert(ctx, hash, tx); err != nil || r2.Inserted {
+		t.Fatalf("second insert should be a duplicate: %+v %v", r2, err)
+	}
+	if got, _, _ = s.Transaction(ctx, r.ID); got.Body != tx.Body {
+		t.Errorf("body should be backfilled, got %q", got.Body)
+	}
+	if _, _, err := s.Transaction(ctx, r.ID+99); err != ErrNotFound {
+		t.Errorf("missing ID: got %v, want ErrNotFound", err)
+	}
+}
+
+func TestOpenAddsBodyColumnToOlderDB(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "old.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The version-2 transactions table, without body.
+	if _, err := db.Exec(`CREATE TABLE transactions (
+		id INTEGER PRIMARY KEY AUTOINCREMENT, message_hash TEXT NOT NULL UNIQUE,
+		fingerprint TEXT NOT NULL, sender TEXT NOT NULL, timestamp TEXT, direction TEXT NOT NULL,
+		amount_pesewas INTEGER NOT NULL DEFAULT 0, currency TEXT NOT NULL DEFAULT 'GHS',
+		counterparty TEXT, reference TEXT, balance_pesewas INTEGER NOT NULL DEFAULT 0,
+		fee_pesewas INTEGER NOT NULL DEFAULT 0, tax_pesewas INTEGER NOT NULL DEFAULT 0,
+		raw_fields TEXT, imported_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')))`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if _, err := s.Insert(context.Background(), "h", normalize.Transaction{
+		Fingerprint: "fp", Sender: "X", Direction: spec.DirectionDebit, Currency: "GHS", Body: "text",
+	}); err != nil {
+		t.Fatalf("insert with body into a migrated DB: %v", err)
 	}
 }

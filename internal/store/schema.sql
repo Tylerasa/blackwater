@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS transactions (
     -- Full spec.Execute output as JSON, for debugging or re-normalising
     -- if the canonical shape ever changes.
     raw_fields        TEXT,
+    -- The original SMS text, shown in the app's transaction view.
+    body              TEXT,
     imported_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 

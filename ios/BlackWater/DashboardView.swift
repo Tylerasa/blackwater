@@ -16,7 +16,9 @@ struct DashboardView: View {
     @State private var lastHero: Int64?
     @State private var showSettings = false
     @State private var resetTask: Task<Void, Never>?
+    @State private var openTransaction: TransactionRef?
     @AppStorage("blackwater.demo") private var demo = false
+    @AppStorage("blackwater.range") private var range = "1m"
 
     var body: some View {
         ScrollView {
@@ -34,9 +36,12 @@ struct DashboardView: View {
             .ignoresSafeArea()
         )
         .refreshable { await load() }
-        .task(id: demo) { await poll() }
+        .task(id: "\(demo)-\(range)") { await poll() }
         .sheet(isPresented: $showSettings, onDismiss: { Task { await load() } }) {
             ContentView()
+        }
+        .sheet(item: $openTransaction) { ref in
+            TransactionView(id: ref.id, demo: demo)
         }
         .preferredColorScheme(.dark)
     }
@@ -60,7 +65,7 @@ struct DashboardView: View {
             return
         }
         do {
-            let s = try await InboxStore.summary(demo: demo)
+            let s = try await InboxStore.summary(range: range, demo: demo)
             summary = s
             loadError = nil
             if let i = selected, i >= s.days.count { selected = nil }
@@ -106,16 +111,17 @@ struct DashboardView: View {
             hero.frame(minHeight: 58, alignment: .leading)
             meta.padding(.top, 8).padding(.bottom, 18)
             legend.padding(.bottom, 14)
+            rangePicker.padding(.bottom, 14)
             Group {
                 if let s = summary {
-                    BalanceChart(days: s.days, selected: selected, onSelect: select, onEnd: scheduleReset)
+                    BalanceChart(days: s.days, bucket: s.bucket, selected: selected, onSelect: select, onEnd: scheduleReset)
                 } else {
                     Color.clear
                 }
             }
             .frame(height: 200)
             HStack {
-                Text(summary.flatMap { $0.days.first }.flatMap { Dates.day($0.date) }.map(Dates.short) ?? "")
+                Text(axisStart)
                 Spacer()
                 Text("Today")
             }
@@ -204,17 +210,61 @@ struct DashboardView: View {
     }
 
     private var dateLabel: String {
-        if selected != nil, let d = focusDay, let date = Dates.day(d.date) { return Dates.long(date) }
+        if selected != nil, let d = focusDay { return Dates.bar(d, bucket: summary?.bucket, long: true) }
         return summary == nil ? "" : Dates.long(Date())
+    }
+
+    private var axisStart: String {
+        guard let s = summary, let first = s.days.first, let date = Dates.day(first.date) else { return "" }
+        return s.bucket == "month" ? Dates.monthYear(date) : Dates.short(date)
+    }
+
+    private struct RangeOption: Identifiable {
+        let id: String
+        let label: String
+    }
+    private static let ranges = [
+        RangeOption(id: "1m", label: "1M"), RangeOption(id: "3m", label: "3M"),
+        RangeOption(id: "1y", label: "1Y"), RangeOption(id: "all", label: "All"),
+    ]
+
+    private var rangePicker: some View {
+        HStack(spacing: 4) {
+            ForEach(Self.ranges) { option in
+                let on = range == option.id
+                Button(option.label) {
+                    guard !on else { return }
+                    select(nil)
+                    range = option.id
+                }
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(on ? Palette.accent : Palette.onPanelMuted)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(on ? Palette.panelRaised : Color.clear, in: Capsule())
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Chart range")
     }
 
     private var legend: some View {
         VStack(alignment: .leading, spacing: 6) {
             legendRow(Palette.bar, "Balance", focusDay?.balance.map { "GHS " + Money.string($0) } ?? "–")
             legendRow(Palette.spent, "Spent",
-                      (focusDay.map { "GHS " + Money.string($0.out) } ?? "–") + (selected == nil && focusDay != nil ? " today" : ""))
+                      (focusDay.map { "GHS " + Money.string($0.out) } ?? "–") + (selected == nil && focusDay != nil ? currentBar : ""))
         }
         .font(.system(size: 14))
+    }
+
+    /// How the legend names the latest bar when nothing is selected.
+    private var currentBar: String {
+        switch summary?.bucket {
+        case "week": return " this week"
+        case "month": return " this month"
+        default: return " today"
+        }
     }
 
     private func legendRow(_ color: Color, _ label: String, _ value: String) -> some View {
@@ -229,16 +279,28 @@ struct DashboardView: View {
     private var pills: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                if let m = summary?.month {
-                    let month = Dates.day(m.from).map(Dates.monthName) ?? ""
-                    pill("Spent in \(month)", m.out)
-                    pill("Received", m.in)
-                    pill("Fees", m.fees)
+                if let s = summary {
+                    let totals = s.period ?? s.month
+                    pill("Spent \(periodLabel(s))", totals.out)
+                    pill("Received", totals.in)
+                    pill("Charges", totals.fees)
                 }
             }
             .padding(.horizontal, 16)
         }
         .padding(.horizontal, -16)
+    }
+
+    private func periodLabel(_ s: Summary) -> String {
+        guard let period = s.period else {
+            return "in " + (Dates.day(s.month.from).map(Dates.monthName) ?? "")
+        }
+        switch s.range {
+        case "3m": return "in 3 months"
+        case "1y": return "in 12 months"
+        case "all": return "since " + (Dates.day(period.from).map { Dates.monthYear($0) } ?? "")
+        default: return "in 30 days"
+        }
     }
 
     private func pill(_ label: String, _ value: Int64) -> some View {
@@ -266,7 +328,7 @@ struct DashboardView: View {
             }
             if let s = summary {
                 if s.pending > 0 {
-                    Notice(text: "\(s.pending) message\(s.pending == 1 ? " is" : "s are") waiting for a template. On your Mac run `ledger generate --db …` then `ledger ingest --pending --db …`.")
+                    Notice(text: "\(s.pending) message\(s.pending == 1 ? " is" : "s are") waiting for a template. On your Mac, from the blackwater folder, run `./bin/ledger generate --db \(s.dbPath ?? "<path to your ledger.db>")`. `ledger serve` picks up the new templates by itself within a minute.")
                 }
                 let month = Dates.day(s.month.from).map(Dates.monthName) ?? ""
                 SectionTitle("Accounts")
@@ -282,10 +344,18 @@ struct DashboardView: View {
                 SectionTitle("Recent")
                 VStack(spacing: 8) {
                     if s.recent.isEmpty { EmptyText("Nothing yet.") }
-                    ForEach(Array(s.recent.enumerated()), id: \.offset) { ItemCard(item: $0.element) }
+                    ForEach(Array(s.recent.enumerated()), id: \.offset) { entry in
+                        if let id = entry.element.id, id > 0 {
+                            Button { openTransaction = TransactionRef(id: id) } label: { ItemCard(item: entry.element) }
+                                .buttonStyle(.plain)
+                                .accessibilityHint("Opens the transaction")
+                        } else {
+                            ItemCard(item: entry.element)
+                        }
+                    }
                 }
                 .padding(.bottom, 18)
-                DisclosureGroup("Daily table") { DailyTable(days: s.days) }
+                DisclosureGroup("Chart as a table") { DailyTable(days: s.days, bucket: s.bucket) }
                     .font(.system(size: 14, weight: .semibold))
                     .tint(Palette.inkMuted)
                     .foregroundStyle(Palette.inkMuted)
@@ -303,12 +373,18 @@ struct DashboardView: View {
     }
 }
 
+/// Which transaction the detail sheet shows.
+private struct TransactionRef: Identifiable {
+    let id: Int64
+}
+
 // MARK: - Chart
 
-/// One bar per day: the bar is the end-of-day balance, the darker base is
-/// money out that day, separated by a 2px gap in the panel colour.
+/// One bar per day, week or month: the balance at its end, with the money
+/// spent in it as the darker base, separated by a 2px gap in the panel colour.
 private struct BalanceChart: View {
     let days: [Summary.Day]
+    let bucket: String?
     let selected: Int?
     let onSelect: (Int?) -> Void
     let onEnd: () -> Void
@@ -328,9 +404,9 @@ private struct BalanceChart: View {
             )
         }
         .accessibilityElement()
-        .accessibilityLabel("Balance at the end of each day, with money spent that day")
+        .accessibilityLabel("Balance at the end of each bar, with money spent in it")
         .accessibilityValue(accessibilityValue)
-        .accessibilityHint("Swipe up or down to move between days")
+        .accessibilityHint("Swipe up or down to move between bars")
         .accessibilityAdjustableAction { direction in
             let cur = selected ?? days.count - 1
             switch direction {
@@ -344,7 +420,7 @@ private struct BalanceChart: View {
     private var accessibilityValue: String {
         guard !days.isEmpty else { return "No data" }
         let d = days[selected ?? days.count - 1]
-        let date = Dates.day(d.date).map(Dates.long) ?? d.date
+        let date = Dates.bar(d, bucket: bucket, long: true)
         let balance = d.balance.map { "balance GHS " + Money.string($0) } ?? "no balance"
         return "\(date): \(balance), spent GHS \(Money.string(d.out)), received GHS \(Money.string(d.in))"
     }
@@ -392,7 +468,7 @@ private struct BalanceChart: View {
     private func tooltip(_ i: Int, _ g: ChartGeometry) -> some View {
         let d = days[i]
         let net = d.in - d.out
-        let date = Dates.day(d.date).map(Dates.short) ?? d.date
+        let date = Dates.bar(d, bucket: bucket)
         return (Text(date + " · ").foregroundColor(Palette.onPanelMuted)
             + Text(net == 0 ? "no change" : Money.signed(net)).foregroundColor(Palette.accent).bold())
             .font(.system(size: 13, weight: .medium))
@@ -449,7 +525,7 @@ private struct ChangeBadge: View {
             : Money.signed(change.amount)
         HStack(spacing: 5) {
             Image(systemName: up ? "arrow.up.circle.fill" : "arrow.down.circle.fill")
-            Text("\(figure) · \(days)d").monospacedDigit()
+            Text("\(figure) · \(days < 60 ? "\(days)d" : "\(Int((Double(days) / 30.44).rounded()))mo")").monospacedDigit()
         }
         .font(.system(size: 14, weight: .semibold))
         .foregroundStyle(up ? Palette.accent : Palette.down)
@@ -468,12 +544,14 @@ private struct AccountCard: View {
     let month: String
 
     var body: some View {
+        let look = AccountLook.of(account)
         HStack(spacing: 12) {
-            Text(String(account.name.prefix(1)))
-                .font(.system(size: 15, weight: .bold))
-                .foregroundStyle(Palette.moneyIn)
-                .frame(width: 38, height: 38)
-                .background(Palette.tile, in: RoundedRectangle(cornerRadius: 11))
+            Text(look.monogram)
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(look.text)
+                .frame(width: 40, height: 40)
+                .background(look.fill, in: Circle())
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(account.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
                 Text("Updated " + (Dates.instant(account.asOf).map(Dates.short) ?? ""))
@@ -503,13 +581,16 @@ private struct ItemCard: View {
             ? (item.direction == "fee" ? "Fee" : isIn ? "Money received" : "Payment")
             : item.counterparty
         let when = Dates.instant(item.time).map { Dates.time($0) + " · " } ?? ""
+        let isFee = item.direction == "fee"
         HStack(spacing: 12) {
-            Image(systemName: isIn ? "arrow.down.left" : "arrow.up.right")
-                .font(.system(size: 15, weight: .bold))
-                .foregroundStyle(isIn ? Palette.moneyIn : Palette.tileOutInk)
-                .frame(width: 38, height: 38)
-                .background(isIn ? Palette.tile : Palette.tileOut, in: RoundedRectangle(cornerRadius: 11))
-                .accessibilityLabel(isIn ? "Money in" : "Money out")
+            // A white circle with a hairline ring and one bold glyph.
+            Image(systemName: isFee ? "percent" : isIn ? "arrow.down" : "arrow.up")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(Palette.ink)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(.white))
+                .overlay(Circle().strokeBorder(Palette.ring, lineWidth: 1.5))
+                .accessibilityLabel(isFee ? "Charge" : isIn ? "Received" : "Sent")
             VStack(alignment: .leading, spacing: 2) {
                 Text(who).font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
                 Text(when + item.account).font(.system(size: 13)).foregroundStyle(Palette.inkMuted)
@@ -532,27 +613,54 @@ private struct ItemCard: View {
     }
 }
 
+/// An account's circle: its own colour with a monogram (not the bank's logo).
+/// Shades are deep enough for white text to read.
+struct AccountLook {
+    let fill: Color
+    let text: Color
+    let monogram: String
+
+    static func of(_ a: Summary.Account) -> AccountLook { of(id: a.id, name: a.name) }
+
+    static func of(id: String, name: String) -> AccountLook {
+        switch id {
+        case "MTNMOMO": return AccountLook(fill: Color(hex: 0xFFCB05), text: Color(hex: 0x1B1B1B), monogram: "M")
+        case "ECOBANK": return AccountLook(fill: Color(hex: 0x0A5AA8), text: .white, monogram: "E")
+        case "FIDELITY": return AccountLook(fill: Color(hex: 0x1F3A7A), text: .white, monogram: "F")
+        case "GTBANK": return AccountLook(fill: Color(hex: 0xC8460C), text: .white, monogram: "GT")
+        case "CALBANK": return AccountLook(fill: Color(hex: 0x0F6E5A), text: .white, monogram: "C")
+        case "ABSA": return AccountLook(fill: Color(hex: 0xDC0032), text: .white, monogram: "A")
+        case "TELECELCASH": return AccountLook(fill: Color(hex: 0xD0001A), text: .white, monogram: "T")
+        case "ATMONEY": return AccountLook(fill: Color(hex: 0x1A4FA0), text: .white, monogram: "AT")
+        default: return AccountLook(fill: Color(hex: 0xE3E6DC), text: Palette.ink, monogram: String(name.prefix(1)))
+        }
+    }
+}
+
 /// The chart's values as rows, newest first, so nothing depends on scrubbing.
 private struct DailyTable: View {
     let days: [Summary.Day]
+    let bucket: String?
 
     var body: some View {
         Grid(alignment: .trailing, horizontalSpacing: 8, verticalSpacing: 7) {
             GridRow {
-                Text("Day").gridColumnAlignment(.leading)
+                Text(bucket == "month" ? "Month" : bucket == "week" ? "Week" : "Day").gridColumnAlignment(.leading)
                 Text("Balance")
                 Text("In")
                 Text("Out")
+                Text("Charges")
             }
             .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(Palette.inkFaint)
             ForEach(days.reversed(), id: \.date) { d in
                 Divider().gridCellUnsizedAxes(.horizontal)
                 GridRow {
-                    Text(Dates.day(d.date).map(Dates.short) ?? d.date)
+                    Text(Dates.bar(d, bucket: bucket))
                     Text(d.balance.map(Money.string) ?? "–")
                     Text(d.in > 0 ? Money.string(d.in) : "–")
                     Text(d.out > 0 ? Money.string(d.out) : "–")
+                    Text((d.fees ?? 0) > 0 ? Money.string(d.fees ?? 0) : "–")
                 }
                 .font(.system(size: 13))
                 .foregroundStyle(Palette.ink)
@@ -633,7 +741,7 @@ private enum Haptics {
 
 /// Same tokens as the web dashboard (cmd/ledger/web/index.html). The bar
 /// pair was checked for colour-blind separation against the panel colour.
-private enum Palette {
+enum Palette {
     static let panel = Color(hex: 0x172718)
     static let panelRaised = Color(hex: 0x24382A)
     static let accent = Color(hex: 0x78E06E)
@@ -653,16 +761,14 @@ private enum Palette {
     static let inkMuted = Color(hex: 0x6B7669)
     static let inkFaint = Color(hex: 0x8F998D)
     static let moneyIn = Color(hex: 0x206123)
-    static let tile = Color(hex: 0xE3EFDC)
-    static let tileOut = Color(hex: 0xEFE9DD)
-    static let tileOutInk = Color(hex: 0x7A5A2B)
+    static let ring = Color(hex: 0xD9DCD2)
     static let notice = Color(hex: 0xFBF3DF)
     static let noticeInk = Color(hex: 0x5B4615)
     static let error = Color(hex: 0xFDE8E3)
     static let errorInk = Color(hex: 0x7A2615)
 }
 
-private extension Color {
+extension Color {
     init(hex: UInt32) {
         self.init(red: Double((hex >> 16) & 0xFF) / 255,
                   green: Double((hex >> 8) & 0xFF) / 255,

@@ -17,7 +17,7 @@
     --on-panel: #f1f5ee;
     --on-panel-muted: #a3b3a0;
     --bar: #4cad43;             /* end-of-day balance (validated vs --panel) */
-    --spent: #406f20;           /* money out that day (validated pair) */
+    --spent: #406f20;           /* money out in the bar (validated pair) */
     --bar-selected: #e9f4e4;
     --spent-selected: #9cc394;
     --pill: #425a45;
@@ -29,7 +29,6 @@
     --ink-muted: #6b7669;
     --ink-faint: #8f998d;
     --money-in: #206123;
-    --tile: #e3efdc;
     --hairline: #e4e6dc;
     --radius-card: 16px;
     --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, system-ui, sans-serif;
@@ -111,6 +110,13 @@
   .legend li span { color: var(--on-panel-muted); }
   .key { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 
+  .ranges { display: flex; gap: 4px; margin: 0 0 14px; }
+  .ranges button {
+    border: 0; background: none; color: var(--on-panel-muted); font: inherit; font-size: 13px; font-weight: 600;
+    padding: 6px 12px; border-radius: 999px; cursor: pointer;
+  }
+  .ranges button[aria-pressed="true"] { background: var(--panel-raised); color: var(--accent); }
+  .ranges button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .chart { position: relative; height: 200px; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; border-radius: 6px; }
   .chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
   .tip {
@@ -133,8 +139,10 @@
   h2 { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-faint); margin: 8px 4px 10px; }
   .list { display: grid; gap: 8px; margin-bottom: 18px; }
   .card { background: var(--card); border-radius: var(--radius-card); padding: 12px 14px; display: flex; align-items: center; gap: 12px; }
-  .tile { width: 38px; height: 38px; border-radius: 11px; background: var(--tile); color: var(--money-in); display: grid; place-items: center; flex: none; font-weight: 700; font-size: 15px; }
-  .tile.out { background: #efe9dd; color: #7a5a2b; }
+  /* Transaction icons: a white circle with a hairline ring and one bold glyph. */
+  .ticon { width: 44px; height: 44px; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 1.5px #d9dcd2; color: var(--ink); display: grid; place-items: center; flex: none; }
+  /* Account icons: a solid circle in the account's own colour with a monogram (not the bank's logo). */
+  .aicon { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; font-weight: 700; font-size: 14px; letter-spacing: -.01em; }
   .card-main { flex: 1; min-width: 0; }
   .card-title { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .card-sub { font-size: 13px; color: var(--ink-muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -162,6 +170,39 @@
   .menu button { display: block; width: 100%; text-align: left; border: 0; background: none; font: inherit; font-size: 15px; padding: 10px 12px; border-radius: 9px; cursor: pointer; color: inherit; }
   .menu button:hover { background: var(--card); }
   .app { position: relative; }
+
+  /* ---- transaction view ---- */
+  .card.tappable { cursor: pointer; }
+  .card.tappable:hover { background: #eef0e6; }
+  .card.tappable:focus-visible { outline: 2px solid var(--money-in); outline-offset: 2px; }
+  .detail { position: fixed; inset: 0; z-index: 10; overflow-y: auto; background: var(--sheet); color: var(--ink); }
+  @media (min-width: 520px) {
+    .detail { inset: 32px auto 32px 50%; width: 440px; transform: translateX(-50%); border-radius: 36px; box-shadow: 0 30px 60px -20px rgba(23, 39, 24, .5); }
+  }
+  .d-top { background: var(--card); padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 26px; text-align: center; }
+  .d-bar { display: flex; justify-content: flex-start; margin-bottom: 18px; }
+  .round { width: 44px; height: 44px; border-radius: 50%; border: 0; background: #fff; color: var(--ink); display: grid; place-items: center; cursor: pointer; box-shadow: 0 6px 18px -8px rgba(23, 39, 24, .35); }
+  .round:focus-visible { outline: 2px solid var(--money-in); outline-offset: 2px; }
+  .ticon.big { width: 76px; height: 76px; margin: 0 auto 12px; }
+  .d-kind { margin: 0 0 4px; color: var(--ink-muted); font-size: 16px; }
+  .d-amount { margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -.02em; }
+  .d-amount.in { color: var(--money-in); }
+  .d-who { margin: 4px 0 14px; color: var(--ink-muted); font-size: 16px; overflow-wrap: anywhere; }
+  .d-chip { display: inline-flex; align-items: center; gap: 8px; border: 1.5px solid #dcdfd5; border-radius: 999px; padding: 5px 14px 5px 6px; font-weight: 600; font-size: 15px; }
+  .aicon.small { width: 26px; height: 26px; font-size: 10px; }
+  .d-body { padding: 18px 16px calc(env(safe-area-inset-bottom, 0px) + 28px); }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; background: #eef0e8; border-radius: 999px; padding: 4px; margin-bottom: 18px; }
+  .tabs button { border: 0; background: none; font: inherit; font-size: 15px; font-weight: 600; color: var(--ink-muted); padding: 10px; border-radius: 999px; cursor: pointer; }
+  .tabs button[aria-selected="true"] { background: #fff; color: #173f1e; box-shadow: 0 2px 8px -4px rgba(23, 39, 24, .35); }
+  .tabs button:focus-visible { outline: 2px solid var(--money-in); outline-offset: 2px; }
+  .d-rows { margin: 0; }
+  .d-row { display: flex; justify-content: space-between; gap: 16px; padding: 13px 4px; border-bottom: 1px solid var(--hairline); font-size: 15px; }
+  .d-row dt { color: var(--ink-muted); }
+  .d-row dd { margin: 0; text-align: right; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .d-row.total dd { font-weight: 700; }
+  .d-msg-from { font-size: 13px; color: var(--ink-muted); margin: 0 0 6px 6px; }
+  .d-bubble { background: #e9eae4; border-radius: 20px 20px 20px 6px; padding: 12px 15px; font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .d-note { color: var(--ink-muted); font-size: 14px; line-height: 1.5; padding: 0 4px; }
   .stale { opacity: .6; transition: opacity .2s; }
 </style>
 </head>
@@ -189,7 +230,11 @@
       <li><i class="key" style="background: var(--spent)"></i>Spent <span id="lg-out">–</span></li>
     </ul>
 
-    <div class="chart" id="chart" tabindex="0" role="group" aria-label="Balance at the end of each day, with money spent that day. Use the arrow keys to move between days.">
+    <div class="ranges" id="ranges" role="group" aria-label="Chart range">
+      <button data-range="1m">1M</button><button data-range="3m">3M</button><button data-range="1y">1Y</button><button data-range="all">All</button>
+    </div>
+
+    <div class="chart" id="chart" tabindex="0" role="group" aria-label="Balance at the end of each bar, with money spent in it as the darker base. Use the arrow keys to move between bars.">
       <svg id="svg" aria-hidden="true"></svg>
       <div class="tip" id="tip" role="status"></div>
     </div>
@@ -205,12 +250,35 @@
     <h2>Recent</h2>
     <div class="list" id="recent"></div>
     <details>
-      <summary>Daily table</summary>
+      <summary>Chart as a table</summary>
       <table>
-        <thead><tr><th>Day</th><th>Balance</th><th>In</th><th>Out</th></tr></thead>
+        <thead><tr><th id="table-unit">Day</th><th>Balance</th><th>In</th><th>Out</th><th>Charges</th></tr></thead>
         <tbody id="table"></tbody>
       </table>
     </details>
+  </section>
+
+  <section class="detail" id="detail" role="dialog" aria-modal="true" aria-labelledby="d-amount" hidden>
+    <div class="d-top">
+      <div class="d-bar">
+        <button class="round" id="d-back" aria-label="Back">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11.5 5.5 5 12l6.5 6.5"/></svg>
+        </button>
+      </div>
+      <div class="ticon big" id="d-icon" aria-hidden="true"></div>
+      <p class="d-kind" id="d-kind"></p>
+      <h1 class="d-amount" id="d-amount"></h1>
+      <p class="d-who" id="d-who"></p>
+      <span class="d-chip" id="d-chip"></span>
+    </div>
+    <div class="d-body">
+      <div class="tabs" role="tablist" aria-label="Transaction">
+        <button role="tab" id="t-details" aria-selected="true" aria-controls="d-rows">Details</button>
+        <button role="tab" id="t-message" aria-selected="false" aria-controls="d-msg">Message</button>
+      </div>
+      <dl class="d-rows" id="d-rows" role="tabpanel" aria-labelledby="t-details"></dl>
+      <div id="d-msg" role="tabpanel" aria-labelledby="t-message" hidden></div>
+    </div>
   </section>
 
   <div class="menu" id="menu" role="menu" hidden>
@@ -233,6 +301,7 @@
   const hashToken = new URLSearchParams(location.hash.slice(1)).get('token');
   if (hashToken) { store.set('bw.token', hashToken); history.replaceState(null, '', location.pathname + location.search); }
   let demo = new URLSearchParams(location.search).get('demo') === '1' || store.get('bw.demo') === '1';
+  let range = ['1m', '3m', '1y', 'all'].includes(store.get('bw.range')) ? store.get('bw.range') : '1m';
 
   const money = new Intl.NumberFormat('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const fmt = (p) => money.format(p / 100);
@@ -242,7 +311,42 @@
   const longDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const monthName = new Intl.DateTimeFormat('en-GB', { month: 'short' });
   const timeFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const monthYear = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric' });
+  const monthLong = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' });
+  const bucketOf = () => (data && data.bucket) || 'day';
+  // What one bar covers, as a label: "8 Nov", "20–26 Nov", "Nov 2025".
+  function barLabel(d, long) {
+    const from = day(d.date), to = day(d.to || d.date);
+    if (bucketOf() === 'month') return (long ? monthLong : monthYear).format(from);
+    if (bucketOf() === 'week') {
+      const sameMonth = from.getMonth() === to.getMonth();
+      const end = (long ? longDate : shortDate).format(to);
+      return (sameMonth ? from.getDate() : shortDate.format(from)) + '–' + end;
+    }
+    return (long ? longDate : shortDate).format(from);
+  }
+  const span = (days) => days < 60 ? days + 'd' : Math.round(days / 30.44) + 'mo';
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+
+  // Account circles, by the server's account ID: background, monogram
+  // colour, monogram. Shades are deep enough for white text to read.
+  const accountLook = {
+    MTNMOMO: ['#ffcb05', '#1b1b1b', 'M'],
+    ECOBANK: ['#0a5aa8', '#fff', 'E'],
+    FIDELITY: ['#1f3a7a', '#fff', 'F'],
+    GTBANK: ['#c8460c', '#fff', 'GT'],
+    CALBANK: ['#0f6e5a', '#fff', 'C'],
+    ABSA: ['#dc0032', '#fff', 'A'],
+    TELECELCASH: ['#d0001a', '#fff', 'T'],
+    ATMONEY: ['#1a4fa0', '#fff', 'AT'],
+  };
+  // One bold line glyph per transaction kind, drawn on a 24px grid.
+  const glyphPaths = {
+    up: '<path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/>',
+    down: '<path d="M12 5v14M5.5 12.5 12 19l6.5-6.5"/>',
+    percent: '<path d="M18.5 5.5 5.5 18.5"/><circle cx="7.5" cy="7.5" r="2.25"/><circle cx="16.5" cy="16.5" r="2.25"/>',
+  };
+  const glyph = (name) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyphPaths[name]}</svg>`;
 
   let data = null;
   let selected = null;     // index into data.days while scrubbing / focused
@@ -305,8 +409,11 @@
     r = Math.max(0, Math.min(r, w / 2, yBottom - yTop));
     return `M${x},${yBottom}V${yTop + r}Q${x},${yTop} ${x + r},${yTop}H${x + w - r}Q${x + w},${yTop} ${x + w},${yTop + r}V${yBottom}Z`;
   }
+
   const square = (x, w, yTop, yBottom) => `M${x},${yBottom}V${yTop}H${x + w}V${yBottom}Z`;
 
+  // Each bar is the balance at its end, with the money spent in it as the
+  // darker base, on one scale.
   function drawChart() {
     const svg = $('svg');
     const g = geometry();
@@ -345,7 +452,7 @@
     const d = data.days[selected];
     const net = d.in - d.out;
     tip.textContent = '';
-    tip.append(el('span', null, shortDate.format(day(d.date)) + ' · '), el('b', null, net === 0 ? 'no change' : signed(net)));
+    tip.append(el('span', null, barLabel(d) + ' · '), el('b', null, net === 0 ? 'no change' : signed(net)));
     const cx = selected * g.slot + g.slot / 2;
     const cy = g.h - Math.max(g.y(Math.max(d.balance || 0, d.out)), 2) - 14;
     const half = tip.offsetWidth / 2;
@@ -360,9 +467,10 @@
     const i = selected == null ? days.length - 1 : selected;
     const d = days[i];
     setHero(selected == null ? data.balance : d.balance);
-    $('asof').textContent = selected == null ? longDate.format(new Date()) : longDate.format(day(d.date));
+    $('asof').textContent = selected == null ? longDate.format(new Date()) : barLabel(d, true);
     $('lg-bal').textContent = d.balance == null ? '–' : 'GHS ' + fmt(d.balance);
-    $('lg-out').textContent = 'GHS ' + fmt(d.out) + (selected == null ? ' today' : '');
+    const current = { day: ' today', week: ' this week', month: ' this month' }[bucketOf()];
+    $('lg-out').textContent = 'GHS ' + fmt(d.out) + (selected == null ? current : '');
     drawChart();
     showTip();
   }
@@ -411,17 +519,21 @@
       badge.innerHTML = `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M8 ${up ? 11.5 : 4.5}V${up ? 4.8 : 11.2}M5.2 ${up ? 7.6 : 8.4}L8 ${up ? 4.8 : 11.2}l2.8 ${up ? 2.8 : -2.8}" stroke="var(--badge)" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
       const days = Math.round((Date.now() - day(data.change.since)) / 864e5);
       badge.append(document.createTextNode(
-        (pct == null ? signed(data.change.amount) : (up ? '+' : '−') + Math.abs(pct).toFixed(1) + '%') + ' · ' + days + 'd'));
+        (pct == null ? signed(data.change.amount) : (up ? '+' : '−') + Math.abs(pct).toFixed(1) + '%') + ' · ' + span(days)));
       badge.setAttribute('aria-label', `${up ? 'Up' : 'Down'} ${signed(data.change.amount)} since ${longDate.format(day(data.change.since))}`);
     } else {
       badge.hidden = true;
     }
-    $('ax-start').textContent = shortDate.format(day(data.days[0].date));
+    $('ax-start').textContent = bucketOf() === 'month' ? monthYear.format(day(data.days[0].date)) : shortDate.format(day(data.days[0].date));
+    for (const b of $('ranges').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.range === (data.range || range)));
 
     const pills = $('pills');
     pills.textContent = '';
-    const pillMonth = monthName.format(day(data.month.from));
-    for (const [label, value] of [[`Spent in ${pillMonth}`, data.month.out], ['Received', data.month.in], ['Fees', data.month.fees]]) {
+    const period = data.period || data.month;
+    const periodLabel = data.period
+      ? { '1m': 'in 30 days', '3m': 'in 3 months', '1y': 'in 12 months', all: 'since ' + monthYear.format(day(data.period.from)) }[data.range] || ''
+      : 'in ' + monthName.format(day(data.month.from));
+    for (const [label, value] of [[`Spent ${periodLabel}`, period.out], ['Received', period.in], ['Charges', period.fees]]) {
       const p = el('span', 'pill', label);
       p.append(el('b', null, 'GHS ' + fmt(value)));
       pills.append(p);
@@ -433,8 +545,9 @@
       const n = el('div', 'notice');
       n.append(
         el('strong', null, `${data.pending} message${data.pending === 1 ? ' is' : 's are'} waiting for a template. `),
-        document.createTextNode('On your Mac run '), el('code', null, 'ledger generate --db …'),
-        document.createTextNode(' then '), el('code', null, 'ledger ingest --pending --db …'), document.createTextNode('.'));
+        document.createTextNode('On your Mac, from the blackwater folder, run '),
+        el('code', null, './bin/ledger generate --db ' + (data.dbPath || '<path to your ledger.db>')),
+        document.createTextNode('. ledger serve picks up the new templates by itself within a minute.'));
       notice.append(n);
     }
 
@@ -444,7 +557,12 @@
     if (!data.accounts.length) accounts.append(el('p', 'empty', data.count ? 'No message has stated a balance yet.' : 'No transactions yet. Share a MoMo or bank SMS from your iPhone, or open the menu and choose Show sample data.'));
     for (const a of data.accounts) {
       const c = el('div', 'card');
-      c.append(el('div', 'tile', a.name.slice(0, 1)));
+      const [bg, fg, mono] = accountLook[a.id] || ['#e3e6dc', 'var(--ink)', a.name.slice(0, 1)];
+      const icon = el('div', 'aicon', mono);
+      icon.style.background = bg;
+      icon.style.color = fg;
+      icon.setAttribute('aria-hidden', 'true');
+      c.append(icon);
       const main = el('div', 'card-main');
       main.append(el('div', 'card-title', a.name),
         el('div', 'card-sub', 'Updated ' + shortDate.format(new Date(a.asOf))));
@@ -462,10 +580,10 @@
     for (const t of data.recent) {
       const isIn = t.direction === 'credit';
       const c = el('div', 'card');
-      const tile = el('div', 'tile' + (isIn ? '' : ' out'));
-      tile.innerHTML = isIn
-        ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 7 7 17M7 9v8h8"/></svg>'
-        : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
+      const tile = el('div', 'ticon');
+      tile.innerHTML = glyph(t.direction === 'fee' ? 'percent' : isIn ? 'down' : 'up');
+      tile.setAttribute('role', 'img');
+      tile.setAttribute('aria-label', t.direction === 'fee' ? 'Charge' : isIn ? 'Received' : 'Sent');
       const main = el('div', 'card-main');
       const who = t.counterparty || (t.direction === 'fee' ? 'Fee' : isIn ? 'Money received' : 'Payment');
       main.append(el('div', 'card-title', who),
@@ -473,16 +591,24 @@
       const end = el('div', 'card-end');
       end.append(el('div', 'amount' + (isIn ? ' in' : ''), (isIn ? '+' : '−') + fmt(t.amount)));
       if (t.fee + t.tax > 0) end.append(el('div', 'amount-sub', 'fee ' + fmt(t.fee + t.tax)));
-      c.append(main, end);
+      c.append(tile, main, end);
+      if (t.id) {
+        c.classList.add('tappable');
+        c.tabIndex = 0;
+        c.setAttribute('role', 'button');
+        c.addEventListener('click', () => openDetail(t.id));
+        c.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(t.id); } });
+      }
       recent.append(c);
     }
 
     const table = $('table');
     table.textContent = '';
+    $('table-unit').textContent = { day: 'Day', week: 'Week', month: 'Month' }[bucketOf()];
     for (const d of [...data.days].reverse()) {
       const tr = el('tr');
-      tr.append(el('td', null, shortDate.format(day(d.date))), el('td', null, d.balance == null ? '–' : fmt(d.balance)),
-        el('td', null, d.in ? fmt(d.in) : '–'), el('td', null, d.out ? fmt(d.out) : '–'));
+      tr.append(el('td', null, barLabel(d)), el('td', null, d.balance == null ? '–' : fmt(d.balance)),
+        el('td', null, d.in ? fmt(d.in) : '–'), el('td', null, d.out ? fmt(d.out) : '–'), el('td', null, d.fees ? fmt(d.fees) : '–'));
       table.append(tr);
     }
 
@@ -498,6 +624,7 @@
   }
 
   let loading = false;
+  let openedDeepLink = false;
   async function load() {
     if (loading) return;
     loading = true;
@@ -506,11 +633,15 @@
       const headers = {};
       const token = store.get('bw.token');
       if (token) headers.Authorization = 'Bearer ' + token;
-      const res = await fetch('/api/summary' + (demo ? '?demo=1' : ''), { headers, cache: 'no-store' });
+      const res = await fetch('/api/summary?range=' + range + (demo ? '&demo=1' : ''), { headers, cache: 'no-store' });
       if (res.status === 401) { showError('This server needs an access token. Open the menu and choose Set access token.'); return; }
       if (!res.ok) throw new Error('HTTP ' + res.status);
       data = await res.json();
       render();
+      // A link straight to a transaction (#tx/123) opens it once the page has data.
+      const deep = !openedDeepLink && location.hash.match(/^#tx\/(\d+)$/);
+      openedDeepLink = true;
+      if (deep) openDetail(Number(deep[1]), true);
     } catch (err) {
       showError('Can’t reach ledger serve on your Mac (' + err.message + '). Is it running?');
     } finally {
@@ -518,6 +649,102 @@
       $('app').classList.remove('stale');
     }
   }
+
+  // ---------- transaction view ----------
+  const fullDate = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  let detailOpener = null;
+
+  function authHeaders() {
+    const token = store.get('bw.token');
+    return token ? { Authorization: 'Bearer ' + token } : {};
+  }
+
+  async function openDetail(id, fromHistory) {
+    detailOpener = document.activeElement;
+    const view = $('detail');
+    try {
+      const res = await fetch('/api/transactions/' + id + (demo ? '?demo=1' : ''), { headers: authHeaders(), cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      renderDetail(await res.json());
+    } catch (err) {
+      showError('Couldn’t open that transaction (' + err.message + ').');
+      return;
+    }
+    if (!fromHistory) history.pushState({ tx: id }, '', '#tx/' + id);
+    view.hidden = false;
+    view.scrollTop = 0;
+    document.body.style.overflow = 'hidden';
+    $('d-back').focus();
+  }
+
+  function closeDetail() {
+    $('detail').hidden = true;
+    document.body.style.overflow = '';
+    if (detailOpener && document.contains(detailOpener)) detailOpener.focus();
+  }
+
+  function renderDetail(d) {
+    const isIn = d.direction === 'credit', isFee = d.direction === 'fee';
+    $('d-icon').innerHTML = glyph(isFee ? 'percent' : isIn ? 'down' : 'up').replace('width="22" height="22"', 'width="32" height="32"');
+    $('d-kind').textContent = isFee ? 'Charge' : isIn ? 'Received' : d.direction === 'balance' ? 'Balance update' : 'Sent';
+    $('d-amount').textContent = fmt(d.amount) + ' ' + (d.currency || 'GHS');
+    $('d-amount').className = 'd-amount' + (isIn ? ' in' : '');
+    $('d-who').textContent = d.counterparty || (isFee ? 'Fee' : isIn ? 'Money received' : 'Payment');
+    const chip = $('d-chip');
+    chip.textContent = '';
+    const [bg, fg, mono] = accountLook[d.accountId] || ['#e3e6dc', 'var(--ink)', (d.account || '?').slice(0, 1)];
+    const dot = el('i', 'aicon small', mono);
+    dot.style.background = bg;
+    dot.style.color = fg;
+    dot.setAttribute('aria-hidden', 'true');
+    chip.append(dot, document.createTextNode(d.account));
+
+    const ghs = (p) => 'GHS ' + fmt(p);
+    const rows = [
+      ['Date', d.time ? fullDate.format(new Date(d.time)) : 'Unknown'],
+      ['Account', d.account],
+    ];
+    if (d.counterparty) rows.push([isIn ? 'From' : 'To', d.counterparty]);
+    rows.push(['Amount', ghs(d.amount)]);
+    if (d.fee) rows.push(['Fee', ghs(d.fee)]);
+    if (d.tax) rows.push(['Tax', ghs(d.tax)]);
+    if (d.total !== d.amount) rows.push(['Total', ghs(d.total), 'total']);
+    if (d.balance != null) rows.push(['Balance after', ghs(d.balance)]);
+    if (d.reference) rows.push(['Reference', d.reference]);
+    for (const f of d.fields) rows.push([f.label, f.value]);
+    const dl = $('d-rows');
+    dl.textContent = '';
+    for (const [label, value, cls] of rows) {
+      const row = el('div', 'd-row' + (cls ? ' ' + cls : ''));
+      row.append(el('dt', null, label), el('dd', null, value));
+      dl.append(row);
+    }
+
+    const msg = $('d-msg');
+    msg.textContent = '';
+    if (d.body) {
+      msg.append(el('p', 'd-msg-from', d.sender), el('div', 'd-bubble', d.body));
+    } else {
+      msg.append(el('p', 'd-note', 'The original SMS isn’t stored for this transaction yet. It’s added the next time ledger serve --messages reads your Messages history.'));
+    }
+    selectTab('details');
+  }
+
+  function selectTab(name) {
+    const details = name === 'details';
+    $('t-details').setAttribute('aria-selected', String(details));
+    $('t-message').setAttribute('aria-selected', String(!details));
+    $('d-rows').hidden = !details;
+    $('d-msg').hidden = details;
+  }
+  $('t-details').addEventListener('click', () => selectTab('details'));
+  $('t-message').addEventListener('click', () => selectTab('message'));
+  $('d-back').addEventListener('click', () => (history.state && history.state.tx ? history.back() : closeDetail()));
+  window.addEventListener('popstate', () => {
+    const m = location.hash.match(/^#tx\/(\d+)$/);
+    if (m) openDetail(Number(m[1]), true); else if (!$('detail').hidden) closeDetail();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('detail').hidden) $('d-back').click(); });
 
   // ---------- menu ----------
   const menu = $('menu'), menuBtn = $('menu-btn');
@@ -532,6 +759,17 @@
     const t = prompt('Access token (the LEDGER_INGEST_TOKEN your Mac uses). Leave empty to clear.', store.get('bw.token') || '');
     if (t !== null) { store.set('bw.token', t.trim() || null); load(); }
   });
+
+  $('ranges').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.dataset.range === range) return;
+    range = b.dataset.range;
+    store.set('bw.range', range);
+    selected = null;
+    for (const x of $('ranges').querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
+    load();
+  });
+  for (const b of $('ranges').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.range === range));
 
   window.addEventListener('resize', () => data && focusDay());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });

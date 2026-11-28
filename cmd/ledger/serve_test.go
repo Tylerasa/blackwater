@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -33,6 +34,7 @@ func newTestHandler(t *testing.T, token string) *ingestHandler {
 	t.Cleanup(func() { db.Close() })
 	return &ingestHandler{
 		specStore: specStore,
+		dbPath:    "ledger.db",
 		db:        db,
 		token:     token,
 		log:       log.New(new(bytes.Buffer), "", 0),
@@ -179,6 +181,17 @@ func TestSummaryEndpoint(t *testing.T) {
 	if s.Sample || s.Balance == nil || *s.Balance != 33_136 || len(s.Days) != 14 || len(s.Recent) != 1 {
 		t.Errorf("summary from the DB: sample=%v balance=%v days=%d recent=%d", s.Sample, s.Balance, len(s.Days), len(s.Recent))
 	}
+	if !filepath.IsAbs(s.DBPath) {
+		t.Errorf("summary should name the ledger file for the pending-queue hint, got %q", s.DBPath)
+	}
+
+	rec = get(t, h.summary, "/api/summary?range=1y", nil)
+	if err := json.Unmarshal(rec.Body.Bytes(), &s); err != nil {
+		t.Fatal(err)
+	}
+	if s.Range != report.Range1Y || s.Bucket != "week" || len(s.Days) != 52 {
+		t.Errorf("range=1y: got range %q, bucket %q, %d bars; want 1y, week, 52", s.Range, s.Bucket, len(s.Days))
+	}
 
 	rec = get(t, h.summary, "/api/summary?demo=1", nil)
 	if err := json.Unmarshal(rec.Body.Bytes(), &s); err != nil {
@@ -268,5 +281,37 @@ func TestWatchPicksUpMessagesAndNewTemplates(t *testing.T) {
 	}
 	if n, _ := h.db.PendingCount(ctx); n != 0 {
 		t.Errorf("pending should be empty, got %d", n)
+	}
+}
+
+func TestTransactionEndpoint(t *testing.T) {
+	h := newTestHandler(t, "secret")
+	auth := map[string]string{"Authorization": "Bearer secret"}
+	r, err := h.db.Insert(context.Background(), store.MessageHash("MobileMoney", "x"), normalize.Transaction{
+		Fingerprint: "fp", Sender: "MobileMoney", Direction: spec.DirectionDebit, Amount: 5_000, Fee: 38,
+		Currency: "GHS", Counterparty: "JOHN DOE", Body: "Payment made for GHS 50.00 to JOHN DOE.",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/transactions/" + strconv.FormatInt(r.ID, 10)
+	if rec := get(t, h.transaction, path, nil); rec.Code != http.StatusUnauthorized {
+		t.Errorf("without token: got %d, want 401", rec.Code)
+	}
+	rec := get(t, h.transaction, path, auth)
+	var d report.Detail
+	if err := json.Unmarshal(rec.Body.Bytes(), &d); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
+	}
+	if d.ID != r.ID || d.Total != 5_038 || d.Body == "" || d.Counterparty != "JOHN DOE" {
+		t.Errorf("detail: %+v", d)
+	}
+	for _, p := range []string{"/api/transactions/999", "/api/transactions/abc"} {
+		if rec := get(t, h.transaction, p, auth); rec.Code != http.StatusNotFound {
+			t.Errorf("%s: got %d, want 404", p, rec.Code)
+		}
+	}
+	if rec := get(t, h.transaction, "/api/transactions/1?demo=1", auth); rec.Code != http.StatusOK {
+		t.Errorf("demo transaction: got %d", rec.Code)
 	}
 }
