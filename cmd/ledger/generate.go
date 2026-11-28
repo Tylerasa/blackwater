@@ -78,7 +78,7 @@ uses the API with ANTHROPIC_API_KEY instead. Model defaults to Claude Haiku
 	cmd.Flags().StringVar(&dbPath, "db", "", "use this ledger DB's pending queue instead of --input")
 	cmd.Flags().StringVar(&templates, "templates", "templates/templates.json", "path to templates cache")
 	cmd.Flags().StringSliceVar(&allowlist, "allowlist", nil, "override sender allowlist")
-	cmd.Flags().IntVar(&limit, "limit", 0, "stop after generating N specs (0 = no limit)")
+	cmd.Flags().IntVar(&limit, "limit", 0, "send at most N Claude requests (0 = no limit); reusing an existing spec doesn't count")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "generate but do NOT persist to templates.json")
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "skip the pre-flight confirmation prompt")
 	cmd.Flags().StringVar(&targetFP, "fingerprint", "", "only generate for this specific fingerprint (hash prefix ok)")
@@ -147,29 +147,30 @@ func runGenerate(ctx context.Context, w io.Writer, o generateOpts) error {
 	// Refitting needs every message of a fingerprint, including the ones
 	// its spec handles; the pending queue only has the failures.
 	refit := (o.refit || o.refitOnly) && o.dbPath == ""
-	candidates, total, misfits, err := collectCandidates(it, store, collectOpts{
+	candidates, stats, err := collectCandidates(it, store, collectOpts{
 		targetFP: o.targetFP, refit: refit, refitOnly: o.refitOnly,
 	})
 	if err != nil {
 		return err
 	}
-	if misfits > 0 {
-		fmt.Fprintf(w, "note: %d messages have a cached spec that doesn't fit them; refitting needs --input with the full history\n", misfits)
+	if stats.misfits > 0 {
+		fmt.Fprintf(w, "note: %d messages have a cached spec that doesn't fit them; refitting needs --input with the full history\n", stats.misfits)
+	}
+	if stats.noAmount > 0 {
+		fmt.Fprintf(w, "skipping %d messages in %d fingerprints with no amount: they can't be transactions\n", stats.noAmount, stats.noAmountFPs)
 	}
 	if len(candidates) == 0 {
-		fmt.Fprintf(w, "nothing to do: %d messages, every fingerprint has a spec that fits\n", total)
+		fmt.Fprintf(w, "nothing to do: %d messages, every fingerprint has a spec that fits\n", stats.total)
 		return nil
 	}
-	// Biggest coverage win per Claude request first.
+	// Biggest coverage win first. That also lets small cousins of a big
+	// shape reuse the spec just generated for it.
 	sort.Slice(candidates, func(i, j int) bool {
 		if candidates[i].count != candidates[j].count {
 			return candidates[i].count > candidates[j].count
 		}
 		return candidates[i].hash < candidates[j].hash
 	})
-	if o.limit > 0 && len(candidates) > o.limit {
-		candidates = candidates[:o.limit]
-	}
 
 	var unseen, refits, unseenMsgs, refitMsgs int
 	for _, c := range candidates {
@@ -183,7 +184,12 @@ func runGenerate(ctx context.Context, w io.Writer, o generateOpts) error {
 	}
 	fmt.Fprintf(w, "found %d unseen fingerprints covering %d messages, and %d specs to refit covering %d more\n",
 		unseen, unseenMsgs, refits, refitMsgs)
-	fmt.Fprintln(w, "this will send one Claude request per fingerprint (plus retries on failure).")
+	if o.limit > 0 {
+		fmt.Fprintf(w, "this will send at most %d Claude requests (plus retries on failure).\n", o.limit)
+	} else {
+		fmt.Fprintln(w, "this will send one Claude request per fingerprint (plus retries on failure).")
+	}
+	fmt.Fprintln(w, "a fingerprint an existing spec already fits reuses it, without a request.")
 	fmt.Fprintln(w, "sample bodies are sent to Claude — see README 'Handling real data'.")
 	if o.dryRun {
 		fmt.Fprintln(w, "--dry-run set: specs will NOT be persisted.")
@@ -195,8 +201,14 @@ func runGenerate(ctx context.Context, w io.Writer, o generateOpts) error {
 		}
 	}
 
-	succeeded, failed := 0, 0
+	reusable := newReusable(store)
+	generated, reused, failed, deferred := 0, 0, 0, 0
 	for i, c := range candidates {
+		sp, ok := reusable.find(c)
+		if !ok && o.limit > 0 && generated+failed >= o.limit {
+			deferred++
+			continue
+		}
 		if c.refit {
 			fmt.Fprintf(w, "\n[%d/%d] fp=%s refit: cached spec fails on %d of %d messages, sender=%s\n",
 				i+1, len(candidates), c.hash[:10], c.count, c.total, c.sender)
@@ -206,38 +218,93 @@ func runGenerate(ctx context.Context, w io.Writer, o generateOpts) error {
 		}
 		fmt.Fprintf(w, "  skeleton: %s\n", truncate(c.skeleton, 100))
 
-		s, err := spec.Generate(ctx, spec.GenerateOptions{
-			Fingerprint: c.hash,
-			Skeleton:    c.skeleton,
-			Sample:      c.sample,
-			Others:      c.others,
-			Sender:      c.sender,
-			MaxAttempts: o.maxAttempts,
-			Client:      client,
-		})
-		if err != nil {
-			failed++
-			fmt.Fprintf(w, "  FAILED: %v\n", err)
-			continue
+		if ok {
+			reused++
+			fmt.Fprintf(w, "  reused spec %s: it fits all %d checked messages\n", sp.Fingerprint[:10], 1+len(c.others))
+			sp.Fingerprint = c.hash
+		} else {
+			sp, err = spec.Generate(ctx, spec.GenerateOptions{
+				Fingerprint: c.hash,
+				Skeleton:    c.skeleton,
+				Sample:      c.sample,
+				Others:      c.others,
+				Sender:      c.sender,
+				MaxAttempts: o.maxAttempts,
+				Client:      client,
+			})
+			if err != nil {
+				failed++
+				fmt.Fprintf(w, "  FAILED: %v\n", err)
+				continue
+			}
+			generated++
+			fields, _ := spec.Execute(sp, c.sample)
+			printGeneratedSpec(w, sp, fields)
+			reusable.add(sp)
 		}
-		succeeded++
-		fields, _ := spec.Execute(s, c.sample)
-		printGeneratedSpec(w, s, fields)
 
 		if !o.dryRun {
-			store.Put(s)
+			store.Put(sp)
 			if err := store.Save(o.templates); err != nil {
 				return fmt.Errorf("save after fp %s: %w", c.hash[:10], err)
 			}
 		}
 	}
 
-	fmt.Fprintf(w, "\ndone: %d succeeded, %d failed. templates cached: %d\n",
-		succeeded, failed, store.Len())
+	fmt.Fprintf(w, "\ndone: %d generated, %d reused, %d failed", generated, reused, failed)
+	if deferred > 0 {
+		fmt.Fprintf(w, ", %d left for a later run (--limit)", deferred)
+	}
+	fmt.Fprintf(w, ". templates cached: %d\n", store.Len())
 	if o.dryRun {
 		fmt.Fprintln(w, "(dry-run: nothing written)")
 	}
 	return nil
+}
+
+// reusable holds the cached specs a new fingerprint may borrow, compiled
+// once and grouped by sender. Info specs are left out: a promo pattern
+// that happened to fit would hide a transaction.
+type reusable map[string][]*spec.Matcher
+
+func newReusable(store *spec.Store) reusable {
+	r := reusable{}
+	for _, fp := range store.Fingerprints() {
+		sp, _ := store.Get(fp)
+		r.add(sp)
+	}
+	return r
+}
+
+func (r reusable) add(sp spec.Spec) {
+	if sp.Direction == spec.DirectionInfo {
+		return
+	}
+	if m, err := spec.NewMatcher(sp); err == nil {
+		key := strings.ToUpper(strings.TrimSpace(sp.Sender))
+		r[key] = append(r[key], m)
+	}
+}
+
+// find returns a spec from c's sender that fits c's sample and every other
+// message checked for it.
+func (r reusable) find(c candidate) (spec.Spec, bool) {
+	for _, m := range r[strings.ToUpper(strings.TrimSpace(c.sender))] {
+		if m.Spec.Fingerprint == c.hash || m.Check(c.sample) != nil {
+			continue
+		}
+		fits := true
+		for _, body := range c.others {
+			if m.Check(body) != nil {
+				fits = false
+				break
+			}
+		}
+		if fits {
+			return m.Spec, true
+		}
+	}
+	return spec.Spec{}, false
 }
 
 // defaultLLM is LEDGER_LLM, or claude-code when that's unset.
@@ -303,18 +370,25 @@ type fpGroup struct {
 	failCount        int
 }
 
-// collectCandidates walks the source once. It returns the candidates, the
-// number of messages read, and how many messages fail their cached spec
-// but weren't returned because refitting is off.
-func collectCandidates(it *corpus.Iterator, store *spec.Store, o collectOpts) ([]candidate, int, int, error) {
+// collectStats reports what collectCandidates saw besides candidates.
+type collectStats struct {
+	total       int // messages read
+	misfits     int // messages failing their cached spec, not returned because refitting is off
+	noAmount    int // messages without a spec or an amount: not transactions, not returned
+	noAmountFPs int
+}
+
+// collectCandidates walks the source once and returns the fingerprints
+// that need a spec.
+func collectCandidates(it *corpus.Iterator, store *spec.Store, o collectOpts) ([]candidate, collectStats, error) {
+	var st collectStats
 	groups := map[string]*fpGroup{}
-	total := 0
 	for {
 		r, ok := it.Next()
 		if !ok {
 			break
 		}
-		total++
+		st.total++
 		h, sk := fingerprint.Fingerprint(r.Sender, r.Body)
 		if o.targetFP != "" && !strings.HasPrefix(h, o.targetFP) {
 			continue
@@ -346,12 +420,14 @@ func collectCandidates(it *corpus.Iterator, store *spec.Store, o collectOpts) ([
 		}
 	}
 	if err := it.Err(); err != nil {
-		return nil, total, 0, err
+		return nil, st, err
 	}
 	var out []candidate
-	misfits := 0
 	for h, g := range groups {
 		switch {
+		case !g.cached && !fingerprint.HasAmount(g.skeleton):
+			st.noAmount += g.count
+			st.noAmountFPs++
 		case !g.cached:
 			if !o.refitOnly {
 				out = append(out, candidate{hash: h, skeleton: g.skeleton, sender: g.sender,
@@ -359,7 +435,7 @@ func collectCandidates(it *corpus.Iterator, store *spec.Store, o collectOpts) ([
 			}
 		case g.failCount > 0:
 			if !o.refit {
-				misfits += g.failCount
+				st.misfits += g.failCount
 				continue
 			}
 			// Lead with a failing message so the model sees the variant; the
@@ -369,7 +445,7 @@ func collectCandidates(it *corpus.Iterator, store *spec.Store, o collectOpts) ([
 				sample: g.fails[0], others: others, count: g.failCount, refit: true, total: g.count})
 		}
 	}
-	return out, total, misfits, nil
+	return out, st, nil
 }
 
 func printGeneratedSpec(w io.Writer, s spec.Spec, fields map[string]string) {

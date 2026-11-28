@@ -314,6 +314,21 @@ func TestSkeletonPIIFree(t *testing.T) {
 	}
 }
 
+func TestHasAmount(t *testing.T) {
+	cases := map[string]bool{
+		"Payment of GHS 5.00 to JOHN DOE.": true,
+		"You sent 50.00 to JOHN DOE.":      true, // bare decimal could be an amount
+		"Your code is 482913.":             false,
+		"Branches may close early today.":  false,
+	}
+	for body, want := range cases {
+		_, sk := Fingerprint("MobileMoney", body)
+		if got := HasAmount(sk); got != want {
+			t.Errorf("HasAmount(%q) = %v, want %v (skeleton %q)", body, got, want, sk)
+		}
+	}
+}
+
 // One template must keep one fingerprint even when the parts the sender
 // varies by hand (free-text reference, spacing, odd amount spellings)
 // differ between messages.

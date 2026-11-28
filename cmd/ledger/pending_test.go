@@ -38,7 +38,7 @@ func TestPendingQueueRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	candidates, _, _, err := collectCandidates(it, spec.NewStore(), collectOpts{})
+	candidates, _, err := collectCandidates(it, spec.NewStore(), collectOpts{})
 	if err != nil {
 		t.Fatal(err)
 	}

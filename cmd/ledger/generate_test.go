@@ -28,15 +28,16 @@ func TestCollectCandidatesRefit(t *testing.T) {
 		return corpus.FromRecords([]corpus.Record{
 			{Sender: "MobileMoney", Body: q}, {Sender: "MobileMoney", Body: q},
 			{Sender: "MobileMoney", Body: w}, {Sender: "ECOBANK", Body: unseen},
+			{Sender: "MobileMoney", Body: "Your one-time code is 482913. Do not share it."},
 		})
 	}
 
-	got, total, misfits, err := collectCandidates(records(), store, collectOpts{refit: true})
+	got, st, err := collectCandidates(records(), store, collectOpts{refit: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if total != 4 || misfits != 0 || len(got) != 2 {
-		t.Fatalf("total %d, misfits %d, candidates %d; want 4, 0, 2", total, misfits, len(got))
+	if st.total != 5 || st.misfits != 0 || st.noAmount != 1 || len(got) != 2 {
+		t.Fatalf("stats %+v, candidates %d; want 5 read, 0 misfits, 1 without amount, 2 candidates", st, len(got))
 	}
 	var refit candidate
 	for _, c := range got {
@@ -51,11 +52,43 @@ func TestCollectCandidatesRefit(t *testing.T) {
 		t.Errorf("refit should also check a message the old spec fits, to avoid regressions: %q", refit.others)
 	}
 
-	if got, _, _, _ := collectCandidates(records(), store, collectOpts{refit: true, refitOnly: true}); len(got) != 1 || !got[0].refit {
+	if got, _, _ := collectCandidates(records(), store, collectOpts{refit: true, refitOnly: true}); len(got) != 1 || !got[0].refit {
 		t.Errorf("--refit-only should return just the refit: %+v", got)
 	}
-	got, _, misfits, _ = collectCandidates(records(), store, collectOpts{})
-	if len(got) != 1 || got[0].refit || misfits != 1 {
-		t.Errorf("without refit: want only the unseen fingerprint and 1 misfit counted, got %d candidates, %d misfits", len(got), misfits)
+	got, st, _ = collectCandidates(records(), store, collectOpts{})
+	if len(got) != 1 || got[0].refit || st.misfits != 1 {
+		t.Errorf("without refit: want only the unseen fingerprint and 1 misfit counted, got %d candidates, %d misfits", len(got), st.misfits)
+	}
+}
+
+func TestReusableFindsAFittingSpec(t *testing.T) {
+	broad := spec.Spec{
+		Fingerprint: "broad", Sender: "ECOBANK", Direction: spec.DirectionCredit, Version: 1,
+		Pattern: `^GHS (?P<amount>[0-9.,]+) Credited to ac \*\*\*\d+ .*? on (?P<date>\S+)\.`,
+		Fields:  map[string]spec.Field{"amount": {Kind: spec.KindAmount}, "date": {Kind: spec.KindDate}},
+	}
+	promo := spec.Spec{ // fits anything; must never be borrowed
+		Fingerprint: "promo", Sender: "ECOBANK", Direction: spec.DirectionInfo, Version: 1,
+		Pattern: `(?P<all>.+)`, Fields: map[string]spec.Field{"all": {Kind: spec.KindOther}},
+	}
+	store := spec.NewStore()
+	store.Put(broad)
+	store.Put(promo)
+	r := newReusable(store)
+
+	cousin := candidate{hash: "new", sender: "Ecobank", // sender case differs on purpose
+		sample: "GHS 20.00 Credited to ac ***0000 REF:AB1234 b/o JOHN DOE PARTNER on 01-NOV-26.",
+		others: []string{"GHS 5.50 Credited to ac ***0000 REF:CD5678 b/o JANE DOE-FIDEL on 02-NOV-26."}}
+	if sp, ok := r.find(cousin); !ok || sp.Fingerprint != "broad" {
+		t.Errorf("a cousin shape the broad spec fits should reuse it, got %v %v", sp.Fingerprint, ok)
+	}
+	debit := candidate{hash: "new2", sender: "ECOBANK", sample: "GHS 20.00 Debited from ac ***0000 on 01-NOV-26."}
+	if _, ok := r.find(debit); ok {
+		t.Error("nothing but the info spec fits a debit, and info specs must not be reused")
+	}
+	other := cousin
+	other.sender = "MobileMoney"
+	if _, ok := r.find(other); ok {
+		t.Error("specs are only reused within the same sender")
 	}
 }

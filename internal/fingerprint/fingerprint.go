@@ -122,6 +122,14 @@ func refMatch(m string) string {
 	return m
 }
 
+// HasAmount reports whether a skeleton contains a money amount: a masked
+// currency amount, or a bare decimal ("<num>.<num>") that could be one. A
+// message with neither cannot move money, whatever it says.
+func HasAmount(skeleton string) bool {
+	return strings.Contains(skeleton, strings.ToLower(amtToken)) ||
+		strings.Contains(skeleton, strings.ToLower(numToken)+"."+strings.ToLower(numToken))
+}
+
 // Fingerprint returns the SHA-256 hex hash and the human-readable skeleton
 // for an SMS. The skeleton is the same string that was hashed, so users can
 // eyeball what the hash represents without ever seeing raw message bodies.

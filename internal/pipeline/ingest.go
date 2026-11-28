@@ -36,8 +36,9 @@ const (
 	OutcomeInserted
 	// OutcomeDuplicate means the message hash was already in the DB.
 	OutcomeDuplicate
-	// OutcomeIgnored means the spec marks the template as info (promo,
-	// login code, notice), so nothing was stored.
+	// OutcomeIgnored means the message isn't a transaction, so nothing was
+	// stored: its spec marks the template as info (promo, login code,
+	// notice), or it has no spec and no amount at all.
 	OutcomeIgnored
 	// OutcomeStoreFailed means the DB itself failed. Unlike the outcomes
 	// above, this is an infra problem, not something about the message.
@@ -124,19 +125,30 @@ func IngestOne(
 		return res
 	}
 
-	sp, ok := specStore.Get(h)
-	if !ok {
-		return queue(OutcomeUnmatched, nil)
-	}
-	if sp.Direction == spec.DirectionInfo {
+	// ignore records that the message isn't a transaction, clearing it from
+	// the pending queue if an earlier pass put it there.
+	ignore := func() Result {
 		if err := db.Dequeue(ctx, msgHash); err != nil {
 			res.Outcome = OutcomeStoreFailed
 			res.Err = err
 			return res
 		}
 		res.Outcome = OutcomeIgnored
-		res.Direction = sp.Direction
 		return res
+	}
+
+	sp, ok := specStore.Get(h)
+	if !ok {
+		if !fingerprint.HasAmount(skeleton) {
+			// Without an amount it can't move money, so there is nothing to
+			// wait for a template for.
+			return ignore()
+		}
+		return queue(OutcomeUnmatched, nil)
+	}
+	if sp.Direction == spec.DirectionInfo {
+		res.Direction = sp.Direction
+		return ignore()
 	}
 	fields, err := spec.Execute(sp, body)
 	if err != nil {

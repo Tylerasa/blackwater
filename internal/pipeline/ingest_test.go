@@ -22,21 +22,21 @@ func newSetup(t *testing.T) (*spec.Store, *store.Store) {
 	return specStore, db
 }
 
-// A tiny spec that matches "hello <name>." bodies.
+// A tiny spec that matches "hello <name>, you got GHS <amount>." bodies.
 func helloSpec() spec.Spec {
 	return spec.Spec{
 		Fingerprint: "will-be-overwritten",
 		Sender:      "Test",
 		Direction:   spec.DirectionBalance,
-		Pattern:     `^hello (?P<name>\w+)\.$`,
-		Fields:      map[string]spec.Field{"name": {Kind: spec.KindOther}},
+		Pattern:     `^hello (?P<name>\w+), you got GHS (?P<amount>[0-9.]+)\.$`,
+		Fields:      map[string]spec.Field{"name": {Kind: spec.KindOther}, "amount": {Kind: spec.KindAmount}},
 		Version:     1,
 	}
 }
 
 func TestIngestOneUnmatched(t *testing.T) {
 	specStore, db := newSetup(t)
-	res := IngestOne(context.Background(), specStore, db, "Test", "hello world.", "")
+	res := IngestOne(context.Background(), specStore, db, "Test", "hello world, you got GHS 5.00.", "")
 	if res.Outcome != OutcomeUnmatched {
 		t.Fatalf("outcome: got %v, want unmatched", res.Outcome)
 	}
@@ -47,14 +47,14 @@ func TestIngestOneUnmatched(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(pending) != 1 || pending[0].Body != "hello world." || pending[0].Reason != "unmatched" {
+	if len(pending) != 1 || pending[0].Body != "hello world, you got GHS 5.00." || pending[0].Reason != "unmatched" {
 		t.Errorf("unmatched message should be queued, got %+v", pending)
 	}
 }
 
 func TestIngestOneInsertedThenDuplicate(t *testing.T) {
 	specStore, db := newSetup(t)
-	sample := "hello world."
+	sample := "hello world, you got GHS 5.00."
 
 	// Set up a spec whose fingerprint matches this message.
 	sp := helloSpec()
@@ -127,7 +127,7 @@ func TestIngestOneExecuteFailed(t *testing.T) {
 func TestIngestOneIgnoresInfo(t *testing.T) {
 	specStore, db := newSetup(t)
 	ctx := context.Background()
-	body := "hello world."
+	body := "hello world, you got GHS 5.00."
 	first := IngestOne(ctx, specStore, db, "Test", body, "")
 	sp := helloSpec()
 	sp.Fingerprint = first.Fingerprint
@@ -150,11 +150,27 @@ func TestIngestOneStoreFailed(t *testing.T) {
 	specStore, db := newSetup(t)
 	db.Close() // every query now fails
 
-	res := IngestOne(context.Background(), specStore, db, "Test", "hello world.", "")
+	res := IngestOne(context.Background(), specStore, db, "Test", "hello world, you got GHS 5.00.", "")
 	if res.Outcome != OutcomeStoreFailed {
 		t.Fatalf("outcome: got %v, want store_failed", res.Outcome)
 	}
 	if res.Err == nil {
 		t.Error("expected Err to be set")
+	}
+}
+
+func TestIngestOneSkipsMessagesWithoutAmount(t *testing.T) {
+	specStore, db := newSetup(t)
+	ctx := context.Background()
+	res := IngestOne(ctx, specStore, db, "MobileMoney", "Your one-time code is 482913. Do not share it.", "")
+	if res.Outcome != OutcomeIgnored {
+		t.Fatalf("a message with no amount can't be a transaction: got %v, want ignored", res.Outcome)
+	}
+	if n, _ := db.PendingCount(ctx); n != 0 {
+		t.Errorf("it should not wait for a template, pending = %d", n)
+	}
+	// A bare decimal could be an amount, so that one still waits.
+	if res := IngestOne(ctx, specStore, db, "MobileMoney", "You sent 50.00 to JOHN DOE.", ""); res.Outcome != OutcomeUnmatched {
+		t.Errorf("bare decimal: got %v, want unmatched", res.Outcome)
 	}
 }

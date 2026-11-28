@@ -97,42 +97,59 @@ func Execute(s Spec, body string) (map[string]string, error) {
 	return out, nil
 }
 
-// Validate asserts the spec has a known direction, compiles, matches the
-// sample, and extracts a non-empty value for every required field. A spec
-// that fails validation must never be cached.
-func Validate(s Spec, sample string) error {
+// Matcher is a spec compiled once, for checking many bodies against it.
+type Matcher struct {
+	Spec Spec
+	re   *regexp.Regexp
+}
+
+// NewMatcher checks everything about s that doesn't depend on a body: a
+// known direction, a pattern that compiles, and a capture group for every
+// required field.
+func NewMatcher(s Spec) (*Matcher, error) {
 	if !s.Direction.Valid() {
-		return fmt.Errorf("spec: direction %q is not one of debit, credit, fee, balance, info", s.Direction)
+		return nil, fmt.Errorf("spec: direction %q is not one of debit, credit, fee, balance, info", s.Direction)
 	}
 	if s.Pattern == "" {
-		return errors.New("spec: empty pattern")
+		return nil, errors.New("spec: empty pattern")
 	}
 	re, err := regexp.Compile(s.Pattern)
 	if err != nil {
-		return fmt.Errorf("spec: compile pattern: %w", err)
-	}
-	declared := map[string]bool{}
-	for _, name := range re.SubexpNames() {
-		if name != "" {
-			declared[name] = true
-		}
+		return nil, fmt.Errorf("spec: compile pattern: %w", err)
 	}
 	for name, f := range s.Fields {
-		if !f.Optional && !declared[name] {
-			return fmt.Errorf("spec: required field %q has no capture group in pattern", name)
+		if !f.Optional && re.SubexpIndex(name) < 0 {
+			return nil, fmt.Errorf("spec: required field %q has no capture group in pattern", name)
 		}
 	}
-	got, err := Execute(s, sample)
-	if err != nil {
-		return fmt.Errorf("spec: sample did not match: %w", err)
+	return &Matcher{Spec: s, re: re}, nil
+}
+
+// Check reports whether the pattern matches body and extracts a non-empty
+// value for every required field.
+func (m *Matcher) Check(body string) error {
+	match := m.re.FindStringSubmatch(body)
+	if match == nil {
+		return fmt.Errorf("spec: sample did not match: %w", ErrNoMatch)
 	}
-	for name, f := range s.Fields {
+	for name, f := range m.Spec.Fields {
 		if f.Optional {
 			continue
 		}
-		if got[name] == "" {
+		if match[m.re.SubexpIndex(name)] == "" {
 			return fmt.Errorf("spec: required field %q extracted empty from sample", name)
 		}
 	}
 	return nil
+}
+
+// Validate asserts the spec has a known direction, compiles, matches the
+// sample, and extracts a non-empty value for every required field. A spec
+// that fails validation must never be cached.
+func Validate(s Spec, sample string) error {
+	m, err := NewMatcher(s)
+	if err != nil {
+		return err
+	}
+	return m.Check(sample)
 }

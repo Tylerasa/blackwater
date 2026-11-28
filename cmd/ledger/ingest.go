@@ -132,7 +132,7 @@ func runIngest(ctx context.Context, w io.Writer, o ingestOpts) error {
 	fmt.Fprintf(w, "matched        : %d\n", matched)
 	fmt.Fprintf(w, "inserted       : %d\n", inserted)
 	fmt.Fprintf(w, "already stored : %d\n", skipped)
-	fmt.Fprintf(w, "ignored (info) : %d\n", ignored)
+	fmt.Fprintf(w, "not transactions: %d\n", ignored)
 	fmt.Fprintf(w, "unmatched      : %d messages across %d fingerprints\n",
 		sumUnmatched(unmatched), len(unmatched))
 	if len(pipelineErrors) > 0 {

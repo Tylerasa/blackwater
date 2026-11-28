@@ -54,7 +54,7 @@ func post(t *testing.T, h *ingestHandler, body any, headers map[string]string) *
 
 func TestIngestUnmatchedReturns200(t *testing.T) {
 	h := newTestHandler(t, "")
-	rec := post(t, h, ingestRequest{Sender: "MTN", Body: "hello"}, nil)
+	rec := post(t, h, ingestRequest{Sender: "MobileMoney", Body: "Payment of GHS 5.00 to JOHN DOE."}, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status: got %d want 200: %s", rec.Code, rec.Body.String())
 	}

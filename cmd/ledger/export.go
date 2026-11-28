@@ -152,7 +152,7 @@ func runExport(logw io.Writer, o exportOpts) error {
 	fmt.Fprintf(logw, "total messages : %d\n", total)
 	fmt.Fprintf(logw, "matched        : %d\n", matched)
 	fmt.Fprintf(logw, "exported rows  : %d\n", exported)
-	fmt.Fprintf(logw, "ignored (info) : %d\n", ignored)
+	fmt.Fprintf(logw, "not transactions: %d\n", ignored)
 	fmt.Fprintf(logw, "unmatched      : %d messages across %d fingerprints\n",
 		sumMap(unmatched), len(unmatched))
 	if len(normalizeErrors) > 0 {
