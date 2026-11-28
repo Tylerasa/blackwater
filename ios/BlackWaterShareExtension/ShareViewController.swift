@@ -1,7 +1,7 @@
 //  ShareViewController.swift
 //
-//  Appears in the iOS share sheet when you long-press an SMS in Messages
-//  and tap Share. Presents a sender picker + body editor, then POSTs the
+//  Appears in the iOS share sheet when you select an SMS in Messages and
+//  tap Share…. Presents a sender picker + body editor, then POSTs the
 //  message to the Mac's `ledger serve` endpoint over the local network.
 //  Nothing here talks to the wider internet.
 //
@@ -136,7 +136,7 @@ class ShareViewController: UIViewController {
             msg = "This looks like a promo, code or notice, so nothing was recorded."
         case "unmatched", "execute_failed", "normalize_failed":
             title = "Queued on your Mac"
-            msg = "No template can read this message yet. It's kept in the pending queue — run `ledger generate --db` then `ledger ingest --pending` on the Mac to add it."
+            msg = "No template can read this message yet, so it's waiting on your Mac. Run ledger generate --db ~/ledger.db there; the running server adds it within a minute."
         default:
             title = "Unexpected response"
             msg = resp.error ?? resp.outcome

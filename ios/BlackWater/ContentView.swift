@@ -67,7 +67,7 @@ struct ContentView: View {
                 }
 
                 Section("How to save an SMS") {
-                    Text("Open Messages, long-press a MoMo/bank SMS, tap Share, then BlackWater. Confirm the sender and Save.")
+                    Text("In Messages, long-press a MoMo or bank SMS, tap Select, then Share… and BlackWater. Check the sender and tap Send.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
