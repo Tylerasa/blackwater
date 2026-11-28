@@ -4,9 +4,10 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"text/tabwriter"
+	"os"
 	"time"
 
+	"github.com/Tylerasa/blackwater/internal/report"
 	"github.com/Tylerasa/blackwater/internal/store"
 	"github.com/spf13/cobra"
 )
@@ -16,20 +17,29 @@ func newSumCmd() *cobra.Command {
 		dbPath string
 		since  string
 		until  string
+		owner  string
 	)
 	cmd := &cobra.Command{
 		Use:   "sum",
-		Short: "Show totals grouped by direction",
-		Long: `sum queries the ledger DB and prints per-direction totals (count + GHS).
-Use --since / --until to bound the window; formats accepted: 2025-02-01 or
-2025-02-01T14:00:00Z.`,
+		Short: "Show what you spent, received and moved, as the dashboard counts it",
+		Long: `sum prints the dashboard's totals for the whole ledger or a date range:
+money spent, money received, charges, and money moved between your own
+accounts (which is in neither spent nor received). Transactions you marked
+"don't count" are left out, like on the dashboard.
+
+--since / --until bound the range (inclusive), as 2025-02-01. Your name
+(--owner or LEDGER_OWNER) lets transfers to and from you be recognised.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runSum(cmd.Context(), cmd.OutOrStdout(), sumOpts{dbPath: dbPath, since: since, until: until})
+			return runSum(cmd.Context(), cmd.OutOrStdout(), sumOpts{
+				dbPath: dbPath, since: since, until: until,
+				owner: report.ParseOwner(firstNonEmpty(owner, os.Getenv("LEDGER_OWNER"))),
+			})
 		},
 	}
 	cmd.Flags().StringVar(&dbPath, "db", "", "path to SQLite ledger DB")
-	cmd.Flags().StringVar(&since, "since", "", "lower bound (inclusive), e.g. 2025-02-01")
-	cmd.Flags().StringVar(&until, "until", "", "upper bound (inclusive), e.g. 2025-02-28")
+	cmd.Flags().StringVar(&since, "since", "", "first day (inclusive), e.g. 2025-02-01")
+	cmd.Flags().StringVar(&until, "until", "", "last day (inclusive), e.g. 2025-02-28")
+	cmd.Flags().StringVar(&owner, "owner", "", "your full name, to recognise transfers between your own accounts (or set LEDGER_OWNER)")
 	_ = cmd.MarkFlagRequired("db")
 	return cmd
 }
@@ -38,19 +48,20 @@ type sumOpts struct {
 	dbPath string
 	since  string
 	until  string
+	owner  report.Owner
 }
 
 func runSum(ctx context.Context, w io.Writer, o sumOpts) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	since, err := parseDateBound(o.since, false)
-	if err != nil {
-		return fmt.Errorf("--since: %w", err)
-	}
-	until, err := parseDateBound(o.until, true)
-	if err != nil {
-		return fmt.Errorf("--until: %w", err)
+	for flag, v := range map[string]string{"--since": o.since, "--until": o.until} {
+		if v == "" {
+			continue
+		}
+		if _, err := time.Parse("2006-01-02", v); err != nil {
+			return fmt.Errorf("%s: %q is not a date like 2025-02-01", flag, v)
+		}
 	}
 
 	db, err := store.Open(o.dbPath)
@@ -58,54 +69,29 @@ func runSum(ctx context.Context, w io.Writer, o sumOpts) error {
 		return err
 	}
 	defer db.Close()
-
-	rows, err := db.SumByDirection(ctx, since, until)
+	txs, err := db.Transactions(ctx)
 	if err != nil {
 		return err
 	}
+	l := report.BuildList(txs, time.Now(), o.owner, report.ListFilter{From: o.since, To: o.until, Limit: 1})
+	t := l.Totals
 
-	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "DIRECTION\tCOUNT\tTOTAL_PESEWAS\tTOTAL_GHS")
-	fmt.Fprintln(tw, "---------\t-----\t-------------\t---------")
-	var totalIn, totalOut int64
-	var msgs int
-	for _, r := range rows {
-		fmt.Fprintf(tw, "%s\t%d\t%d\t%s\n", r.Direction, r.Count, r.TotalPesewas, ghs(r.TotalPesewas))
-		msgs += r.Count
-		switch r.Direction {
-		case "credit":
-			totalIn += r.TotalPesewas
-		case "debit", "fee":
-			totalOut += r.TotalPesewas
-		}
+	span := "all time"
+	switch {
+	case o.since != "" && o.until != "":
+		span = o.since + " to " + o.until
+	case o.since != "":
+		span = "since " + o.since
+	case o.until != "":
+		span = "up to " + o.until
 	}
-	tw.Flush()
-
-	fmt.Fprintln(w)
-	fmt.Fprintf(w, "messages: %d\n", msgs)
-	fmt.Fprintf(w, "in     : %s GHS\n", ghs(totalIn))
-	fmt.Fprintf(w, "out    : %s GHS\n", ghs(totalOut))
-	fmt.Fprintf(w, "net    : %s GHS\n", ghs(totalIn-totalOut))
+	fmt.Fprintf(w, "%s: %d transactions\n\n", span, l.Count)
+	fmt.Fprintf(w, "spent                  GHS %14s\n", ghs(t.Out))
+	fmt.Fprintf(w, "received               GHS %14s\n", ghs(t.In))
+	fmt.Fprintf(w, "net                    GHS %14s\n", ghs(t.In-t.Out))
+	fmt.Fprintf(w, "charges (in spent)     GHS %14s\n", ghs(t.Fees))
+	fmt.Fprintf(w, "between your accounts  GHS %14s\n", ghs(t.Moved))
 	return nil
-}
-
-// parseDateBound accepts empty (zero time), YYYY-MM-DD, or full RFC3339.
-// When endOfDay is true and the input is date-only, the returned time is
-// bumped to 23:59:59 UTC so `--until 2025-02-28` behaves inclusively.
-func parseDateBound(s string, endOfDay bool) (time.Time, error) {
-	if s == "" {
-		return time.Time{}, nil
-	}
-	if t, err := time.Parse("2006-01-02", s); err == nil {
-		if endOfDay {
-			return t.Add(24*time.Hour - time.Second), nil
-		}
-		return t, nil
-	}
-	if t, err := time.Parse(time.RFC3339, s); err == nil {
-		return t, nil
-	}
-	return time.Time{}, fmt.Errorf("unrecognised date %q; try YYYY-MM-DD or RFC3339", s)
 }
 
 func ghs(p int64) string {
@@ -114,5 +100,9 @@ func ghs(p int64) string {
 		sign = "-"
 		p = -p
 	}
-	return fmt.Sprintf("%s%d.%02d", sign, p/100, p%100)
+	whole := fmt.Sprintf("%d", p/100)
+	for i := len(whole) - 3; i > 0; i -= 3 {
+		whole = whole[:i] + "," + whole[i:]
+	}
+	return fmt.Sprintf("%s%s.%02d", sign, whole, p%100)
 }
