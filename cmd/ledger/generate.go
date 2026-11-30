@@ -190,7 +190,7 @@ func runGenerate(ctx context.Context, w io.Writer, o generateOpts) error {
 		fmt.Fprintln(w, "this will send one Claude request per fingerprint (plus retries on failure).")
 	}
 	fmt.Fprintln(w, "a fingerprint an existing spec already fits reuses it, without a request.")
-	fmt.Fprintln(w, "sample bodies are sent to Claude — see README 'Handling real data'.")
+	fmt.Fprintln(w, "one real sample message per template is sent to Claude — see docs/how-it-works.md, Privacy.")
 	if o.dryRun {
 		fmt.Fprintln(w, "--dry-run set: specs will NOT be persisted.")
 	}
