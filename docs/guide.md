@@ -201,6 +201,11 @@ Claude to write one. Each new template is checked against up to 10
 messages of that format before it's saved. The running server picks the
 new templates up within a minute and stores the waiting messages.
 
+The same command handles a message whose format has a template that
+doesn't read it, say because the bank changed its wording slightly. It
+rewrites that template, and checks the new one against messages of the
+format already in your ledger, so they keep working.
+
 What leaves your Mac: one real sample message per new format, plus at
 most one more per retry when a template misses a message. Nothing else.
 
@@ -213,9 +218,8 @@ If a template keeps failing, try a stronger model:
 LEDGER_MODEL=claude-sonnet-5-5 ./bin/ledger generate --db ~/ledger.db
 ```
 
-If messages are stored but some of one format fail to read (the bank
-changed its wording slightly), refit the templates against your whole
-history:
+To recheck every template against your whole history, not only the
+queue, and rewrite any that miss some messages:
 
 ```sh
 ./bin/ledger generate --input ~/Library/Messages/chat.db --refit-only

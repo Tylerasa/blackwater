@@ -85,8 +85,8 @@ Claude](how-it-works.md#writing-templates-with-claude).
 | `--db` | | Work from the ledger's pending queue |
 | `--input` | | Work from a source (use one of `--db` or `--input`) |
 | `--limit` | `0` (no limit) | At most this many requests to Claude; reuses don't count |
-| `--refit` | on | With `--input`, also replace templates that fail on some messages of their own format |
-| `--refit-only` | off | Only replace such templates; needs `--input` |
+| `--refit` | on | Also replace templates that fail on some messages of their own format: any message of a source, or a queued message with `--db` |
+| `--refit-only` | off | Only replace such templates |
 | `--fingerprint` | | Only this format (a fingerprint prefix) |
 | `--llm` | `claude-code` | `claude-code` uses your Claude Code login; `api` uses `ANTHROPIC_API_KEY` |
 | `--max-attempts` | `3` | Tries per format |

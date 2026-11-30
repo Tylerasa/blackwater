@@ -11,6 +11,7 @@ import (
 
 	"github.com/Tylerasa/blackwater/internal/corpus"
 	"github.com/Tylerasa/blackwater/internal/fingerprint"
+	"github.com/Tylerasa/blackwater/internal/normalize"
 	"github.com/Tylerasa/blackwater/internal/spec"
 	ledgerstore "github.com/Tylerasa/blackwater/internal/store"
 	"github.com/spf13/cobra"
@@ -42,16 +43,20 @@ it to templates.json.
 Each unseen fingerprint costs one Claude request (or a small number if retries are
 needed). Templates cached from previous runs are skipped for free.
 
-A spec must fit up to 10 messages of its fingerprint, not just the sample:
-the others are checked locally, and one is shown to Claude only when a
-retry needs it. With --input, a cached spec that fails on some messages of
-its own fingerprint is refitted the same way (--refit, on by default), and
-the replacement must also fit messages the old spec handled.
+A spec must read up to 10 messages of its fingerprint, not just the
+sample: match, fill every required field, and give values that can be
+stored. The others are checked locally, and one is shown to Claude only
+when a retry needs it. A cached spec that fails on some messages of its
+own fingerprint is refitted the same way (--refit, on by default), and
+the replacement must also read messages the old spec handled.
 --refit-only fixes such specs without adding new ones.
 
 Pass --db instead of --input to work from a ledger DB's pending queue: the
-messages ` + "`ledger serve`" + ` or ` + "`ledger ingest`" + ` could not parse yet. Afterwards,
-` + "`ledger ingest --pending --db <db>`" + ` stores them.
+messages ` + "`ledger serve`" + ` or ` + "`ledger ingest`" + ` could not store yet, whether
+no spec exists for them or the cached one fails on them. For a refit, the
+messages the old spec handled come from the transactions stored under
+that fingerprint. A running ` + "`ledger serve`" + ` then stores the queued
+messages within a minute; otherwise run ` + "`ledger ingest --pending --db <db>`" + `.
 
 By default it reaches Claude through the Claude Code CLI on this machine,
 using the Claude plan you are logged in with. --llm api (or LEDGER_LLM=api)
@@ -84,7 +89,7 @@ uses the API with ANTHROPIC_API_KEY instead. Model defaults to Claude Haiku
 	cmd.Flags().StringVar(&targetFP, "fingerprint", "", "only generate for this specific fingerprint (hash prefix ok)")
 	cmd.Flags().IntVar(&maxAttempts, "max-attempts", 3, "retry limit per template")
 	cmd.Flags().StringVar(&llm, "llm", defaultLLM(), "how to reach Claude: claude-code (your logged-in plan) or api (ANTHROPIC_API_KEY)")
-	cmd.Flags().BoolVar(&refit, "refit", true, "also replace cached specs that fail on some messages of their own fingerprint (needs --input)")
+	cmd.Flags().BoolVar(&refit, "refit", true, "also replace cached specs that fail on some messages of their own fingerprint")
 	cmd.Flags().BoolVar(&refitOnly, "refit-only", false, "only refit cached specs; don't generate new ones")
 	return cmd
 }
@@ -127,9 +132,6 @@ func runGenerate(ctx context.Context, w io.Writer, o generateOpts) error {
 	if (o.input == "") == (o.dbPath == "") {
 		return fmt.Errorf("pass either --input or --db")
 	}
-	if o.refitOnly && o.dbPath != "" {
-		return fmt.Errorf("--refit-only needs --input: refitting checks every message of a template, and the queue holds only the ones that failed")
-	}
 	store, err := spec.Load(o.templates)
 	if err != nil {
 		return err
@@ -140,21 +142,18 @@ func runGenerate(ctx context.Context, w io.Writer, o generateOpts) error {
 	}
 	fmt.Fprintf(w, "llm: %s\n", desc)
 
-	it, err := openGenerateSource(ctx, o)
+	it, stored, err := openGenerateSource(ctx, o)
 	if err != nil {
 		return err
 	}
-	// Refitting needs every message of a fingerprint, including the ones
-	// its spec handles; the pending queue only has the failures.
-	refit := (o.refit || o.refitOnly) && o.dbPath == ""
 	candidates, stats, err := collectCandidates(it, store, collectOpts{
-		targetFP: o.targetFP, refit: refit, refitOnly: o.refitOnly,
+		targetFP: o.targetFP, refit: o.refit || o.refitOnly, refitOnly: o.refitOnly, stored: stored,
 	})
 	if err != nil {
 		return err
 	}
 	if stats.misfits > 0 {
-		fmt.Fprintf(w, "note: %d messages have a cached spec that doesn't fit them; refitting needs --input with the full history\n", stats.misfits)
+		fmt.Fprintf(w, "note: %d messages have a cached spec that doesn't fit them; --refit=false leaves those specs alone\n", stats.misfits)
 	}
 	if stats.noAmount > 0 {
 		fmt.Fprintf(w, "skipping %d messages in %d fingerprints with no amount: they can't be transactions\n", stats.noAmount, stats.noAmountFPs)
@@ -231,6 +230,7 @@ func runGenerate(ctx context.Context, w io.Writer, o generateOpts) error {
 				Sender:      c.sender,
 				MaxAttempts: o.maxAttempts,
 				Client:      client,
+				Check:       normalises,
 			})
 			if err != nil {
 				failed++
@@ -291,12 +291,12 @@ func (r reusable) add(sp spec.Spec) {
 // message checked for it.
 func (r reusable) find(c candidate) (spec.Spec, bool) {
 	for _, m := range r[strings.ToUpper(strings.TrimSpace(c.sender))] {
-		if m.Spec.Fingerprint == c.hash || m.Check(c.sample) != nil {
+		if m.Spec.Fingerprint == c.hash || m.Check(c.sample) != nil || normalises(m.Spec, c.sample) != nil {
 			continue
 		}
 		fits := true
 		for _, body := range c.others {
-			if m.Check(body) != nil {
+			if m.Check(body) != nil || normalises(m.Spec, body) != nil {
 				fits = false
 				break
 			}
@@ -338,28 +338,80 @@ func newSpecClient(llm string) (spec.Client, string, error) {
 }
 
 // openGenerateSource returns the messages to look for unseen fingerprints
-// in: a dump file, or the pending queue of a ledger DB.
-func openGenerateSource(ctx context.Context, o generateOpts) (*corpus.Iterator, error) {
+// in: a dump file, or the pending queue of a ledger DB. For a queue it also
+// returns, per queued fingerprint, messages already stored under it: a
+// refit must keep reading those, and the queue only holds the failures.
+func openGenerateSource(ctx context.Context, o generateOpts) (*corpus.Iterator, map[string]storedSet, error) {
 	if o.dbPath == "" {
 		it, _, err := corpus.Open(o.input, o.allowlist)
-		return it, err
+		return it, nil, err
 	}
 	db, err := ledgerstore.Open(o.dbPath)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer db.Close()
 	records, err := pendingRecords(ctx, db)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return corpus.FromRecords(records), nil
+	stored := map[string]storedSet{}
+	for _, r := range records {
+		fp, _ := fingerprint.Fingerprint(r.Sender, r.Body)
+		if _, done := stored[fp]; done {
+			continue
+		}
+		msgs, total, err := db.StoredMessages(ctx, fp, maxSamples/2)
+		if err != nil {
+			return nil, nil, err
+		}
+		set := storedSet{total: total}
+		for _, m := range msgs {
+			set.bodies = append(set.bodies, m.Body)
+		}
+		stored[fp] = set
+	}
+	return corpus.FromRecords(records), stored, nil
+}
+
+// storedSet is what the ledger already holds for one fingerprint.
+type storedSet struct {
+	bodies []string // a few of their texts, newest first
+	total  int      // transactions stored under it, with or without text
+}
+
+// normalises checks that the values sp reads from body can be stored, as
+// ingest does after matching. Info specs are never stored.
+func normalises(sp spec.Spec, body string) error {
+	if sp.Direction == spec.DirectionInfo {
+		return nil
+	}
+	fields, err := spec.Execute(sp, body)
+	if err != nil {
+		return err
+	}
+	_, err = normalize.Normalize(sp, fields, "")
+	return err
+}
+
+// reads checks that sp turns body into a transaction the way ingest does:
+// the pattern matches, every required field is filled, and the values can
+// be stored. A spec that only matches leaves the message stuck in the
+// pending queue.
+func reads(sp spec.Spec, body string) error {
+	if err := spec.Validate(sp, body); err != nil {
+		return err
+	}
+	return normalises(sp, body)
 }
 
 type collectOpts struct {
 	targetFP  string // only this fingerprint (prefix ok)
 	refit     bool   // also return cached specs that fail on some of their messages
 	refitOnly bool   // only those
+	// stored holds messages the ledger already stored per fingerprint
+	// (generate --db). A refit must keep reading them.
+	stored map[string]storedSet
 }
 
 // fpGroup accumulates what collectCandidates learns about one fingerprint.
@@ -409,7 +461,7 @@ func collectCandidates(it *corpus.Iterator, store *spec.Store, o collectOpts) ([
 			}
 			continue
 		}
-		if spec.Validate(sp, r.Body) == nil {
+		if reads(sp, r.Body) == nil {
 			if len(g.fits) < maxSamples/2 {
 				g.fits = append(g.fits, r.Body)
 			}
@@ -442,8 +494,13 @@ func collectCandidates(it *corpus.Iterator, store *spec.Store, o collectOpts) ([
 			// Lead with a failing message so the model sees the variant; the
 			// ones the old spec fits guard against regressions.
 			others := append(append([]string{}, g.fails[1:]...), g.fits...)
+			total := g.count
+			if s, ok := o.stored[h]; ok {
+				others = append(others, s.bodies...)
+				total += s.total
+			}
 			out = append(out, candidate{hash: h, skeleton: g.skeleton, sender: g.sender,
-				sample: g.fails[0], others: others, count: g.failCount, refit: true, total: g.count})
+				sample: g.fails[0], others: others, count: g.failCount, refit: true, total: total})
 		}
 	}
 	return out, st, nil

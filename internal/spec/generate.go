@@ -21,6 +21,22 @@ type GenerateOptions struct {
 	Sender      string
 	MaxAttempts int    // default 3
 	Client      Client // required
+	// Check, if set, is the caller's own test that a spec reads a message,
+	// applied to Sample and Others after Validate. ledger generate uses it
+	// to require that the captured values can be stored, which this
+	// package can't check itself.
+	Check func(Spec, string) error
+}
+
+// fits reports whether s reads body: Validate, then the caller's Check.
+func (o GenerateOptions) fits(s Spec, body string) error {
+	if err := Validate(s, body); err != nil {
+		return err
+	}
+	if o.Check != nil {
+		return o.Check(s, body)
+	}
+	return nil
 }
 
 // Generate asks the LLM for a Spec, validates it against the sample, and
@@ -68,12 +84,12 @@ func Generate(ctx context.Context, opts GenerateOptions) (Spec, error) {
 		if s.Version == 0 {
 			s.Version = 1
 		}
-		if valErr := Validate(s, opts.Sample); valErr != nil {
+		if valErr := opts.fits(s, opts.Sample); valErr != nil {
 			lastErr = valErr
 			prevPattern = s.Pattern
 			continue
 		}
-		if body, valErr := firstMisfit(s, opts.Others); valErr != nil {
+		if body, valErr := firstMisfit(opts, s); valErr != nil {
 			lastErr = fmt.Errorf("the pattern fits the sample but not another message of the same template: %v", valErr)
 			prevPattern = s.Pattern
 			misfit = body
@@ -99,9 +115,10 @@ func buildInitialUserMessage(skeleton, sample, sender string) string {
 
 // firstMisfit returns the first body s does not validate against, with
 // the reason.
-func firstMisfit(s Spec, bodies []string) (string, error) {
-	for _, body := range bodies {
-		if err := Validate(s, body); err != nil {
+// firstMisfit returns the first of opts.Others that s doesn't read.
+func firstMisfit(opts GenerateOptions, s Spec) (string, error) {
+	for _, body := range opts.Others {
+		if err := opts.fits(s, body); err != nil {
 			return body, err
 		}
 	}

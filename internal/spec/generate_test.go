@@ -305,3 +305,27 @@ func TestGenerateChecksOtherMessagesOfTheTemplate(t *testing.T) {
 		t.Error("the returned spec must fit the other message too")
 	}
 }
+
+// The caller's Check runs on every message like Validate does: a spec
+// whose values the caller can't use is retried with the reason.
+func TestGenerateAppliesTheCallersCheck(t *testing.T) {
+	m := &mockClient{responses: []string{goodSpecJSON, goodSpecJSON}}
+	calls := 0
+	_, err := Generate(context.Background(), GenerateOptions{
+		Sample: sampleBody,
+		Client: m,
+		Check: func(Spec, string) error {
+			calls++
+			if calls == 1 {
+				return errors.New(`normalize: field "amount" amount: bad value`)
+			}
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.calls) != 2 || !strings.Contains(m.calls[1].user, `field "amount" amount: bad value`) {
+		t.Errorf("want one retry that tells the model why, got %d calls", len(m.calls))
+	}
+}

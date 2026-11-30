@@ -34,7 +34,7 @@ func TestPendingQueueRoundTrip(t *testing.T) {
 	}
 
 	// generate --db sees the queued message as a candidate.
-	it, err := openGenerateSource(ctx, generateOpts{dbPath: dbPath})
+	it, _, err := openGenerateSource(ctx, generateOpts{dbPath: dbPath})
 	if err != nil {
 		t.Fatal(err)
 	}

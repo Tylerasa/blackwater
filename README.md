@@ -113,19 +113,23 @@ messages correctly:
    skeleton and one real message of it, unmasked: a regular expression
    has to be written against real text. It answers with a template.
 3. **Checked against your messages.** On your Mac, the template must
-   compile, have a known direction, match the sample, and read a value
-   for every required field (the amount, the balance, the other party…).
-   Then it must do the same for up to 9 more messages of the same
+   compile, have a known direction, match the sample, read a value for
+   every required field (the amount, the balance, the other party…), and
+   give values that can be stored (an amount BlackWater can read as
+   money). Then it must do the same for up to 9 more messages of the same
    fingerprint, taken from your export, the Messages database or the
    pending queue.
 4. **Retried with what it missed.** If a message doesn't fit, the next
    attempt shows Claude the error and the first message that failed. After
    three attempts the format is skipped for this run and its messages
    keep waiting.
-5. **Refit when the wording drifts.** With `--input`, templates already
-   in `templates.json` are rechecked against every message of their
-   fingerprint. One that misses some is rewritten the same way, and the
-   replacement must still read the messages the old one did.
+5. **Refit when the wording drifts.** A template already in
+   `templates.json` that fails on some messages of its fingerprint is
+   rewritten the same way, and the replacement must still read the
+   messages the old one did. With `--input`, every template is rechecked
+   against your whole history; with `--db`, the ones that failed on a
+   queued message are, and the messages they must still read come from
+   your ledger.
 
 Only templates that pass are saved, one at a time, so an interrupted run
 keeps its work.

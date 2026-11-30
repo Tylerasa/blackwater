@@ -345,6 +345,39 @@ func (s *Store) SetSettingOnce(ctx context.Context, key, value string) (string, 
 	return s.Setting(ctx, key)
 }
 
+// StoredMessage is the SMS behind a stored transaction.
+type StoredMessage struct {
+	Sender string
+	Body   string
+}
+
+// StoredMessages returns up to limit SMS of transactions stored under
+// fingerprint, newest first, and how many transactions it has in all.
+// Rows stored before bodies were kept have no text and are skipped.
+func (s *Store) StoredMessages(ctx context.Context, fingerprint string, limit int) ([]StoredMessage, int, error) {
+	var total int
+	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM transactions WHERE fingerprint = ?`, fingerprint).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("store: count %s: %w", fingerprint, err)
+	}
+	rows, err := s.db.QueryContext(ctx, `
+SELECT sender, body FROM transactions
+WHERE fingerprint = ? AND body IS NOT NULL AND body != ''
+ORDER BY id DESC LIMIT ?`, fingerprint, limit)
+	if err != nil {
+		return nil, 0, fmt.Errorf("store: messages of %s: %w", fingerprint, err)
+	}
+	defer rows.Close()
+	var out []StoredMessage
+	for rows.Next() {
+		var m StoredMessage
+		if err := rows.Scan(&m.Sender, &m.Body); err != nil {
+			return nil, 0, err
+		}
+		out = append(out, m)
+	}
+	return out, total, rows.Err()
+}
+
 // PendingMessage is a message waiting in the pending table for a spec
 // that can turn it into a transaction.
 type PendingMessage struct {

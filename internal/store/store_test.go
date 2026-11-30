@@ -314,3 +314,24 @@ func TestSettingSavedOnce(t *testing.T) {
 		t.Fatalf("second save: got %q, %v; want the first value kept", v, err)
 	}
 }
+
+func TestStoredMessages(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+	for i, body := range []string{"first", "", "third"} {
+		tx := normalize.Transaction{Fingerprint: "fp", Sender: "MobileMoney", Direction: spec.DirectionDebit, Amount: 100, Currency: "GHS", Body: body}
+		if _, err := s.Insert(ctx, string(rune('a'+i)), tx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	msgs, total, err := s.StoredMessages(ctx, "fp", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 3 || len(msgs) != 2 || msgs[0].Body != "third" || msgs[1].Body != "first" || msgs[0].Sender != "MobileMoney" {
+		t.Errorf("got %d total, %+v; want 3 in all and the two with text, newest first", total, msgs)
+	}
+	if msgs, _, _ := s.StoredMessages(ctx, "fp", 1); len(msgs) != 1 {
+		t.Errorf("limit 1: got %d", len(msgs))
+	}
+}

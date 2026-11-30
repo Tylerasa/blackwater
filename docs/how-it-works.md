@@ -121,9 +121,11 @@ learned once works for everyone.
 ## Writing templates with Claude
 
 `ledger generate` finds the formats that need a template: fingerprints
-with no template (skipping those with no amount), and, with `--input`,
-templates that fail on some messages of their own fingerprint ("refits").
-Then, biggest first:
+with no template (skipping those with no amount), and templates that fail
+on some messages of their own fingerprint ("refits"). With `--input` it
+looks at a whole source; with `--db`, at the pending queue, taking the
+messages a refit must still read from the transactions stored under that
+fingerprint. Then, biggest first:
 
 1. **Reuse.** If a template you already have from the same sender fits
    every message checked for this format, it's reused without a request.
@@ -132,8 +134,10 @@ Then, biggest first:
 2. **Ask Claude.** One sample message and its skeleton go to Claude with
    a fixed prompt (`internal/spec/prompt.go`) asking for the JSON above.
 3. **Check.** The template must compile, match the sample, fill every
-   required field, and do the same for up to 9 more messages of the
-   format. Those extra messages are checked locally; if one fails, it is
+   required field, and give values that normalise (an amount that reads
+   as money, say): the same steps ingest takes, so a template that passes
+   never leaves a message stuck in the queue. It must do the same for up
+   to 9 more messages of the format. Those extra messages are checked locally; if one fails, it is
    shown to Claude on the retry so it can generalise. Three attempts.
 4. **Save.** Only templates that pass are written, one at a time, so an
    interrupted run keeps what it finished.

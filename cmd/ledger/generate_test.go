@@ -1,11 +1,16 @@
 package main
 
 import (
+	"context"
+	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/Tylerasa/blackwater/internal/corpus"
 	"github.com/Tylerasa/blackwater/internal/fingerprint"
+	"github.com/Tylerasa/blackwater/internal/pipeline"
 	"github.com/Tylerasa/blackwater/internal/spec"
+	ledgerstore "github.com/Tylerasa/blackwater/internal/store"
 )
 
 func TestCollectCandidatesRefit(t *testing.T) {
@@ -90,5 +95,76 @@ func TestReusableFindsAFittingSpec(t *testing.T) {
 	other.sender = "MobileMoney"
 	if _, ok := r.find(other); ok {
 		t.Error("specs are only reused within the same sender")
+	}
+}
+
+// A spec reads a message only if ingest could store the result: matching
+// isn't enough when a captured value can't be normalised.
+func TestReadsNeedsValuesThatCanBeStored(t *testing.T) {
+	sp := spec.Spec{
+		Fingerprint: "fp", Sender: "Fidelity", Direction: spec.DirectionCredit, Version: 1,
+		Pattern: `^Credit Alert, Amount: GHS(?P<amount>-?[0-9.]+)\.$`,
+		Fields:  map[string]spec.Field{"amount": {Kind: spec.KindAmount}},
+	}
+	if err := reads(sp, "Credit Alert, Amount: GHS13.80."); err != nil {
+		t.Errorf("plain credit: %v", err)
+	}
+	neg := "Credit Alert, Amount: GHS-13.80."
+	if spec.Validate(sp, neg) != nil {
+		t.Fatal("setup: the pattern should match the negative amount")
+	}
+	if reads(sp, neg) == nil {
+		t.Error("a negative credit matches but can't be stored; reads should say so")
+	}
+	sp.Direction = spec.DirectionInfo
+	if err := reads(sp, neg); err != nil {
+		t.Errorf("info specs are never stored, so only the match counts: %v", err)
+	}
+}
+
+// generate --db refits a cached spec that fails on a queued message, and
+// checks the replacement against messages the ledger already stored under
+// that fingerprint, which the queue doesn't hold.
+func TestGenerateDBRefitsQueuedMessagesWithATemplate(t *testing.T) {
+	ctx := context.Background()
+	dbPath := filepath.Join(t.TempDir(), "ledger.db")
+	q1 := "Payment made for GHS 5.00 to JOHN DOE. Reference: Q. Transaction ID: 50000000001."
+	q2 := "Payment made for GHS 6.00 to JOHN DOE. Reference: Q. Transaction ID: 50000000003."
+	w := "Payment made for GHS 7.50 to JANE DOE. Reference: W. Transaction ID: 50000000002."
+	fp, _ := fingerprint.Fingerprint("MobileMoney", q1)
+	specs := spec.NewStore()
+	specs.Put(spec.Spec{ // hard-codes the reference, so it reads q1 and q2 but not w
+		Fingerprint: fp, Sender: "MobileMoney", Direction: spec.DirectionDebit, Version: 1,
+		Pattern: `^Payment made for GHS (?P<amount>[0-9.]+) to (?P<counterparty>.+?)\. Reference: Q\. Transaction ID: (?P<reference>\d+)\.$`,
+		Fields: map[string]spec.Field{
+			"amount": {Kind: spec.KindAmount}, "counterparty": {Kind: spec.KindCounterparty}, "reference": {Kind: spec.KindReference},
+		},
+	})
+	db, err := ledgerstore.Open(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for body, want := range map[string]pipeline.Outcome{q1: pipeline.OutcomeInserted, q2: pipeline.OutcomeInserted, w: pipeline.OutcomeExecuteFailed} {
+		if res := pipeline.IngestOne(ctx, specs, db, "MobileMoney", body, "2026-11-30T10:00:00Z"); res.Outcome != want {
+			t.Fatalf("setup %q: got %v, want %v", body[:30], res.Outcome, want)
+		}
+	}
+	db.Close()
+
+	it, stored, err := openGenerateSource(ctx, generateOpts{dbPath: dbPath})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := collectCandidates(it, specs, collectOpts{refit: true, stored: stored})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || !got[0].refit || got[0].sample != w || got[0].count != 1 || got[0].total != 3 {
+		t.Fatalf("want one refit led by the queued message, 1 of 3 messages failing; got %+v", got)
+	}
+	for _, body := range []string{q1, q2} {
+		if !slices.Contains(got[0].others, body) {
+			t.Errorf("the refit should also be checked against stored message %q", body[:30])
+		}
 	}
 }
