@@ -5084,6 +5084,23 @@
     "direction": "debit",
     "version": 1
   },
+  "8edc572805493c320eadb069700f0f0def5a9a3be1967fb34cc58ce7fd43d3b3": {
+    "fingerprint": "8edc572805493c320eadb069700f0f0def5a9a3be1967fb34cc58ce7fd43d3b3",
+    "sender": "GTBank",
+    "pattern": "Dear Customer,\\s*For your security, transfers from your bank account to mobile money wallets are capped at GHS\\s*(?P\u003ctransaction_limit\u003e[0-9,]+) per transaction and GHS\\s*(?P\u003cdaily_limit\u003e[0-9,]+) daily\\.\\s*Thank you for banking with us\\.",
+    "fields": {
+      "daily_limit": {
+        "kind": "amount",
+        "note": "daily limit"
+      },
+      "transaction_limit": {
+        "kind": "amount",
+        "note": "per transaction limit"
+      }
+    },
+    "direction": "info",
+    "version": 1
+  },
   "8f9e2f6c71d444259c8c3ec6a5494fdd9f9bc0ae91d78b5f96fbf4faee25e1ef": {
     "fingerprint": "8f9e2f6c71d444259c8c3ec6a5494fdd9f9bc0ae91d78b5f96fbf4faee25e1ef",
     "sender": "MobileMoney",
