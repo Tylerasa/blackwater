@@ -2,10 +2,15 @@
 
 BlackWater turns the SMS your bank and mobile-money wallet send you into a
 ledger and a dashboard: what you have, what you spent, what came in, and
-where it went. It runs on your Mac, works offline except when it learns
-a new message format, and is built for
-Ghana's MTN MoMo, Telecel Cash, AT Money, Ecobank, Fidelity, GTBank,
-CalBank, Absa, GCB and Stanbic messages.
+where it went. It runs on your Mac and works offline except when it
+learns a new message format.
+
+Templates are included for MTN MoMo, Ecobank, Fidelity, CalBank, GTBank
+and Absa. Telecel Cash, AT Money, GCB and Stanbic messages are recognised,
+but have no templates yet: they wait until you run `ledger generate`,
+which learns their formats. The included templates come from one
+person's messages, so a format they never received is learned the same
+way.
 
 ![The dashboard, a list of spending and one transaction, with sample data](docs/images/screens.png)
 
@@ -68,8 +73,11 @@ with Text Message Forwarding (Android works too: see the
    ./bin/ledger generate --db ~/ledger.db
    ```
 
-   The running server picks the new templates up within a minute. The
-   templates in this repo already cover the common formats.
+   The running server picks the new templates up within a minute. MTN
+   MoMo, Ecobank and Fidelity have many templates already, so most of
+   their messages are read without this step. CalBank, GTBank and Absa
+   have only a few, and Telecel Cash, AT Money, GCB and Stanbic none, so
+   theirs mostly need it.
 
 ## Documentation
 

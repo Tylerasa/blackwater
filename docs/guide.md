@@ -15,9 +15,18 @@ the [command reference](cli.md).
 ## Getting your SMS in
 
 BlackWater reads the SMS your bank and mobile-money provider send. It only
-ever looks at messages from money senders (MobileMoney, Ecobank, Fidelity,
-GTBank, CalBank, Absa, Telecel Cash, AT Money and a few more); your
-personal conversations are never read. There are three ways in.
+ever looks at messages from money senders: MTN MoMo, Telecel Cash
+(including Vodafone Cash), AT Money (AirtelTigo), Ecobank, Fidelity,
+GTBank, CalBank, Absa, GCB and Stanbic. Your personal conversations are
+never read.
+
+Templates for reading those messages are included for MTN MoMo, Ecobank,
+Fidelity, CalBank, GTBank and Absa. Messages from Telecel Cash, AT Money,
+GCB and Stanbic are recognised but wait until `ledger generate` learns
+their formats; see [When messages are waiting for a
+template](#when-messages-are-waiting-for-a-template).
+
+There are three ways in.
 
 ### Mac with an iPhone (recommended)
 
