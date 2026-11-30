@@ -89,6 +89,12 @@ func Normalize(s spec.Spec, fields map[string]string, smsDate string) (Transacti
 		filled[field.Kind] = true
 		switch field.Kind {
 		case spec.KindAmount:
+			if s.Direction == spec.DirectionDebit || s.Direction == spec.DirectionFee {
+				// Some banks write money going out as negative
+				// ("Amount: GHS-13.8" in a Fidelity debit alert); the
+				// direction already says which way it went.
+				raw = strings.TrimPrefix(trimCurrency(raw), "-")
+			}
 			v, err := parsePesewas(raw)
 			if err != nil {
 				return Transaction{}, fmt.Errorf("normalize: field %q amount: %w", name, err)
@@ -148,15 +154,25 @@ func fieldOrder(s spec.Spec) []string {
 	return names
 }
 
-// parsePesewas takes a MoMo-style money string ("12.34", "1,234.56", "0",
-// "GHS 5") and returns pesewas (integer minor units). Rejects negative
-// numbers and non-numeric strings.
-func parsePesewas(s string) (int64, error) {
+// trimCurrency drops a leading currency code and the spaces around it:
+// "GHS -13.8" gives "-13.8".
+func trimCurrency(s string) string {
 	s = strings.TrimSpace(s)
 	for _, prefix := range []string{"GHS", "GH¢", "GHC", "Ghc"} {
 		s = strings.TrimPrefix(s, prefix)
 	}
-	s = strings.TrimSpace(s)
+	return strings.TrimSpace(s)
+}
+
+// parsePesewas takes a MoMo-style money string ("12.34", "1,234.56", "0",
+// "GHS 5") and returns pesewas (integer minor units). Rejects negative
+// numbers and non-numeric strings.
+func parsePesewas(s string) (int64, error) {
+	s = trimCurrency(s)
+	// Checked up front: "-0.50" would otherwise parse as 0 and 50.
+	if strings.HasPrefix(s, "-") {
+		return 0, fmt.Errorf("negative amount %q not supported", s)
+	}
 	// A capture like `[0-9.,]+` can swallow the sentence's closing
 	// punctuation: "Balance: GHS 80.3." gives "80.3.".
 	s = strings.TrimRight(s, ".,")
@@ -177,9 +193,6 @@ func parsePesewas(s string) (int64, error) {
 	intVal, err := strconv.ParseInt(intPart, 10, 64)
 	if err != nil {
 		return 0, fmt.Errorf("bad integer part %q: %w", intPart, err)
-	}
-	if intVal < 0 {
-		return 0, fmt.Errorf("negative amount %q not supported", s)
 	}
 	var fracVal int64
 	if hasFrac {

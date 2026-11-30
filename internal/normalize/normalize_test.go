@@ -26,7 +26,9 @@ func TestParsePesewas(t *testing.T) {
 		{".50", 50, false},      // no integer part
 		{"", 0, true},
 		{"abc", 0, true},
-		{"-5.00", 0, true},     // negatives rejected
+		{"-5.00", 0, true}, // negatives rejected
+		{"-0.50", 0, true}, // even below one cedi
+		{"GHS-13.8", 0, true},
 		{"80.3.", 8030, false}, // sentence full stop swallowed by the capture
 		{"1,234.56,", 123456, false},
 		{"12.", 1200, false},
@@ -189,6 +191,24 @@ func TestNormalizeDashFee(t *testing.T) {
 	}
 	if tx.Fee != 0 {
 		t.Errorf("fee: got %d, want 0", tx.Fee)
+	}
+}
+
+// A debit alert may print the amount with a minus; the direction already
+// says it's money out. On a credit a minus contradicts the direction, so
+// it stays an error and the message waits in the queue.
+func TestNormalizeMinusOnMoneyOut(t *testing.T) {
+	fields := map[string]spec.Field{"amount": {Kind: spec.KindAmount}}
+	for _, raw := range []string{"-13.8", "GHS-13.8", "GHS -13.80"} {
+		for _, d := range []spec.Direction{spec.DirectionDebit, spec.DirectionFee} {
+			tx, err := Normalize(spec.Spec{Direction: d, Fields: fields}, map[string]string{"amount": raw}, "")
+			if err != nil || tx.Amount != 1380 {
+				t.Errorf("%s %q: got %d, %v; want 1380", d, raw, tx.Amount, err)
+			}
+		}
+	}
+	if _, err := Normalize(spec.Spec{Direction: spec.DirectionCredit, Fields: fields}, map[string]string{"amount": "-13.8"}, ""); err == nil {
+		t.Error("credit with a negative amount: want an error")
 	}
 }
 
