@@ -244,6 +244,7 @@ func runGenerate(ctx context.Context, w io.Writer, o generateOpts) error {
 		}
 
 		if !o.dryRun {
+			sp.Sender = store.SenderSpelling(sp.Sender)
 			store.Put(sp)
 			if err := store.Save(o.templates); err != nil {
 				return fmt.Errorf("save after fp %s: %w", c.hash[:10], err)

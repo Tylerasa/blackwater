@@ -3885,7 +3885,7 @@
   },
   "704ca9f6a95ec65be8039353380c2e1e7f5eb8c84bb14f926ffe9125160bb90e": {
     "fingerprint": "704ca9f6a95ec65be8039353380c2e1e7f5eb8c84bb14f926ffe9125160bb90e",
-    "sender": "fidelity",
+    "sender": "Fidelity",
     "pattern": "^Dear customer, you may use the pass-code (?P\u003cpasscode\u003e\\d+) to complete your transaction\\. This pass-code expires in (?P\u003cexpiry\u003e\\d+) minutes\\. Thank you\\.",
     "fields": {
       "expiry": {

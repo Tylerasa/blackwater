@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strings"
 )
 
 // Store is the on-disk collection of specs keyed by fingerprint.
@@ -86,6 +87,18 @@ func (s *Store) Delete(fp string) {
 
 // Len returns the number of specs.
 func (s *Store) Len() int { return len(s.specs) }
+
+// SenderSpelling returns how the cache already spells sender, ignoring
+// case, so one bank isn't written two ways ("Fidelity" and "fidelity",
+// say, when its SMS arrive under both). A new sender is kept as given.
+func (s *Store) SenderSpelling(sender string) string {
+	for _, fp := range s.Fingerprints() {
+		if have := s.specs[fp].Sender; strings.EqualFold(have, sender) {
+			return have
+		}
+	}
+	return sender
+}
 
 // Fingerprints returns all fingerprints in sorted order.
 func (s *Store) Fingerprints() []string {
