@@ -299,3 +299,18 @@ func TestOpenAddsBodyColumnToOlderDB(t *testing.T) {
 		t.Fatalf("insert with body into a migrated DB: %v", err)
 	}
 }
+
+func TestSettingSavedOnce(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+	if v, err := s.Setting(ctx, "k"); err != nil || v != "" {
+		t.Fatalf("unset setting: got %q, %v", v, err)
+	}
+	if v, err := s.SetSettingOnce(ctx, "k", "first"); err != nil || v != "first" {
+		t.Fatalf("first save: got %q, %v", v, err)
+	}
+	// A second program starting at the same time keeps the first value.
+	if v, err := s.SetSettingOnce(ctx, "k", "second"); err != nil || v != "first" {
+		t.Fatalf("second save: got %q, %v; want the first value kept", v, err)
+	}
+}

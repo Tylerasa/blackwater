@@ -673,7 +673,7 @@
       const token = store.get('bw.token');
       if (token) headers.Authorization = 'Bearer ' + token;
       const res = await fetch('/api/summary?range=' + range + (demo ? '&demo=1' : ''), { headers, cache: 'no-store' });
-      if (res.status === 401) { showError('This server needs an access token. Open the menu and choose Set access token.'); return; }
+      if (res.status === 401) { showError('This server needs an access token. Open the link ledger serve printed on your Mac, or open the menu and choose Set access token.'); return; }
       if (!res.ok) throw new Error('HTTP ' + res.status);
       data = await res.json();
       render();
@@ -969,7 +969,7 @@
   $('m-refresh').addEventListener('click', () => { toggleMenu(false); load(); });
   $('m-token').addEventListener('click', () => {
     toggleMenu(false);
-    const t = prompt('Access token (the LEDGER_INGEST_TOKEN your Mac uses). Leave empty to clear.', store.get('bw.token') || '');
+    const t = prompt('Access token (the one ledger serve printed on your Mac). Leave empty to clear.', store.get('bw.token') || '');
     if (t !== null) { store.set('bw.token', t.trim() || null); load(); }
   });
 

@@ -45,7 +45,7 @@ retries waiting messages against it. Stop it with Ctrl-C.
 | `--messages` | | The Messages database to read SMS from |
 | `--addr` | `:9090` | Address to listen on |
 | `--owner` | `LEDGER_OWNER` | Your full name, to recognise transfers between your own accounts |
-| `--token` | `LEDGER_INGEST_TOKEN` | Require this token for the data and the share sheet |
+| `--token` | `LEDGER_INGEST_TOKEN`, else one made on the first run and kept in the ledger | The access token the API and the share sheet require; none on a loopback `--addr` such as `127.0.0.1:9090` |
 | `--templates` | `templates/templates.json` | Template file |
 
 ## ingest
@@ -163,7 +163,7 @@ Read from the environment or from `.env` in the current folder (see
 | Variable | Used by | Meaning |
 |---|---|---|
 | `LEDGER_OWNER` | serve, sum | Your full name |
-| `LEDGER_INGEST_TOKEN` | serve | Shared secret for the data and the share sheet |
+| `LEDGER_INGEST_TOKEN` | serve | Your own access token, instead of the one serve makes |
 | `LEDGER_LLM` | generate | `claude-code` (default) or `api` |
 | `LEDGER_MODEL` | generate | Model ID; Haiku 4.5 by default |
 | `ANTHROPIC_API_KEY` | generate | Only with `LEDGER_LLM=api` |

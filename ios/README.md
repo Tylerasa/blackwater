@@ -134,15 +134,16 @@ no longer available"). Run it from Xcode again to renew it.
    ```
 
    Leave out `--messages` if you'll only use the share sheet. It prints
-   the address to use:
+   the address and the access token to use:
 
    ```
    reachable from iOS via http://your-mac.local:9090 (mDNS)
+   access token: CPJTCLTL6XSOC4L6PBHMXYRLWV (made now and kept in the ledger)
    ```
 
 2. Open BlackWater on the phone. Tap **Set Mac address** (later: **⋯ →
-   Mac server…**), enter that address exactly, and the token if the
-   server uses `LEDGER_INGEST_TOKEN`.
+   Mac server…**) and enter that address exactly and the token. The
+   token stays the same across restarts.
 
 3. Tap **Save & Test**. The status turns green, "Reachable", with the
    numbers of cached specs (templates) and stored transactions. Tap **Done** to see your
@@ -179,7 +180,9 @@ The result:
   it. The App Group differs between the targets (step 5).
 - **The extension crashes on Send.** `InboxStore.swift` isn't in the
   extension's target (step 4).
-- **An error with 401 or "unauthorized".** The server has a token;
-  enter the same one under **⋯ → Mac server…**.
+- **An error with 401 or "unauthorized".** The app's token is missing
+  or wrong; enter the one the server prints under **⋯ → Mac server…**.
+  "Reachable" alone doesn't prove the token: the status check doesn't
+  need it.
 - **A change in the repo doesn't show up in the app.** Your project uses
   copies of the files (step 2); copy them over and run again.

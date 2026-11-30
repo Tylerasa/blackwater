@@ -66,8 +66,23 @@ your `.env`:
 ./bin/ledger serve --db ~/ledger.db --messages ~/Library/Messages/chat.db
 ```
 
-It prints the address to open, such as
-`http://your-mac.local:9090`. When it starts it reads your SMS
+It prints the address to open and an access token:
+
+```
+reachable from iOS via http://your-mac.local:9090 (mDNS)
+access token: CPJTCLTL6XSOC4L6PBHMXYRLWV (made now and kept in the ledger)
+dashboard: open http://your-mac.local:9090/#token=CPJTCLTL6XSOC4L6PBHMXYRLWV once on each device;
+```
+
+The token keeps other people on your Wi-Fi out of your ledger. The server
+makes it on the first run and keeps it in the ledger, so it stays the same
+across restarts. Open the link with the token once on each device; the
+browser remembers it. In the iPhone app, enter the address and the token
+under **⋯ → Mac server…**. To choose your own token, set
+`LEDGER_INGEST_TOKEN`. A server started with `--addr 127.0.0.1:9090`
+only accepts this Mac and needs no token.
+
+When it starts it reads your SMS
 history (messages already stored are skipped, so restarts are cheap), then
 checks for new SMS every minute. It also notices when `templates.json`
 changes and retries waiting messages against it, so you never need to
@@ -79,7 +94,7 @@ Settings go in `.env` (copy `.env.example`); the server reads it at start.
 | Setting | What it does |
 |---|---|
 | `LEDGER_OWNER` | Your full name. Payments to and from you are recognised as transfers between your own accounts instead of spending and income. Strongly recommended. |
-| `LEDGER_INGEST_TOKEN` | A shared secret. When set, the dashboard data and the iPhone app need it; without it, anyone on your Wi-Fi can open the dashboard. |
+| `LEDGER_INGEST_TOKEN` | Your own access token, instead of the one the server makes and keeps in the ledger. |
 | `LEDGER_LLM` | How `ledger generate` reaches Claude: `claude-code` (default, your Claude Code login) or `api`. |
 | `LEDGER_MODEL` | The model for `ledger generate`; Haiku 4.5 by default. |
 | `ANTHROPIC_API_KEY` | Only for `LEDGER_LLM=api`. |
@@ -158,8 +173,8 @@ struck through, but is left out of every total.
 
 The **⋯** menu has **Show sample data** (made-up months of history, to see
 the dashboard working before you have your own), **Refresh** and **Set
-access token** (when the server uses `LEDGER_INGEST_TOKEN`; you can also
-open the dashboard once as `http://…:9090/#token=<token>`).
+access token** (the token the server printed; opening the link with
+`#token=` sets it for you).
 
 ## When messages are waiting for a template
 
@@ -229,6 +244,11 @@ money moved between your own accounts counts as spending. Also look for
 **An account's balance looks out of date.** Balances come from the
 messages that state one. Notices and promotions don't, and a message
 still waiting for a template isn't read yet.
+
+**"This server needs an access token" or a 401 error.** The device
+doesn't have the token yet, or has an old one. Open the link the server
+printed (`…/#token=…`), or enter the token under **⋯ → Set access token**
+on the web, or **⋯ → Mac server…** in the iPhone app.
 
 **The share sheet says "Queued on your Mac".** That message's format has
 no template yet. Run `ledger generate` as above.

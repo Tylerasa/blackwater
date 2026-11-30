@@ -375,3 +375,90 @@ func TestTransactionsListEndpoint(t *testing.T) {
 		t.Errorf("demo list: %d", rec.Code)
 	}
 }
+
+func TestIsLoopback(t *testing.T) {
+	for addr, want := range map[string]bool{
+		"127.0.0.1:9090": true,
+		"localhost:9090": true,
+		"[::1]:9090":     true,
+		":9090":          false, // every interface
+		"0.0.0.0:9090":   false,
+		"192.168.1.5:90": false,
+		"my-mac.local:1": false,
+		"garbage":        false,
+	} {
+		if got := isLoopback(addr); got != want {
+			t.Errorf("isLoopback(%q) = %v, want %v", addr, got, want)
+		}
+	}
+}
+
+// A server the phone can reach always has a token: the one given, or one
+// made on the first run and kept in the ledger for the next.
+func TestAccessToken(t *testing.T) {
+	ctx := context.Background()
+	db, err := store.Open(filepath.Join(t.TempDir(), "ledger.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	if tok, src, err := accessToken(ctx, db, "127.0.0.1:9090", ""); err != nil || tok != "" || src != "none" {
+		t.Errorf("loopback: got %q, %q, %v; want no token", tok, src, err)
+	}
+	first, src, err := accessToken(ctx, db, ":9090", "")
+	if err != nil || len(first) < 20 || src != "new" {
+		t.Fatalf("first run: got %q, %q, %v; want a new token", first, src, err)
+	}
+	again, src, err := accessToken(ctx, db, ":9090", "")
+	if err != nil || again != first || src != "saved" {
+		t.Errorf("second run: got %q, %q, %v; want %q kept", again, src, err, first)
+	}
+	if tok, src, _ := accessToken(ctx, db, ":9090", "mine"); tok != "mine" || src != "given" {
+		t.Errorf("given token: got %q, %q", tok, src)
+	}
+	if tok, _, _ := accessToken(ctx, db, "127.0.0.1:9090", "mine"); tok != "mine" {
+		t.Errorf("a given token applies on loopback too, got %q", tok)
+	}
+}
+
+func TestPrintAccess(t *testing.T) {
+	var b strings.Builder
+	printAccess(&b, "192.168.1.5:9090", "TOK", "new")
+	out := b.String()
+	for _, want := range []string{".local:9090 (mDNS)", "access token: TOK (made now", ".local:9090/#token=TOK once"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "192.168") {
+		t.Errorf("the phone address should use the Mac's name, got:\n%s", out)
+	}
+	b.Reset()
+	printAccess(&b, "127.0.0.1:9090", "", "none")
+	if !strings.Contains(b.String(), "no token is needed: http://127.0.0.1:9090") {
+		t.Errorf("loopback output:\n%s", b.String())
+	}
+}
+
+func TestAuthorized(t *testing.T) {
+	h := &ingestHandler{token: "secret"}
+	for header, want := range map[string]bool{
+		"Bearer secret":  true,
+		"Bearer secret2": false,
+		"Bearer secre":   false,
+		"secret":         false,
+		"":               false,
+	} {
+		r := httptest.NewRequest(http.MethodGet, "/api/summary", nil)
+		if header != "" {
+			r.Header.Set("Authorization", header)
+		}
+		if got := h.authorized(r); got != want {
+			t.Errorf("Authorization %q: got %v, want %v", header, got, want)
+		}
+	}
+	if !(&ingestHandler{}).authorized(httptest.NewRequest(http.MethodGet, "/", nil)) {
+		t.Error("no token configured should allow every request")
+	}
+}

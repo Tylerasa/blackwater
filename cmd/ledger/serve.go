@@ -2,12 +2,15 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/subtle"
 	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -37,18 +40,20 @@ func newServeCmd() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "serve",
-		Short: "Run an HTTP endpoint that ingests one SMS per POST",
-		Long: `serve exists so the iOS Share Extension can POST each shared SMS to the
-Mac in real time (no iCloud sync latency). It's a minimal loopback: one
-POST /ingest per message, the same fingerprint/spec/normalize/store
-pipeline used by ` + "`ledger ingest`" + `.
+		Short: "Keep the ledger up to date and serve the dashboard",
+		Long: `serve runs the dashboard, its API and POST /ingest (for the iOS Share
+Extension), all through the same fingerprint/spec/normalize/store pipeline
+as ` + "`ledger ingest`" + `.
 
 Bind address defaults to :9090 on all interfaces so <hostname>.local
 resolves from the phone on the same Wi-Fi. Ctrl-C to stop.
 
-Optional bearer token via --token or LEDGER_INGEST_TOKEN env — when set,
-requests without a matching Authorization: Bearer <token> header are
-rejected. Skip it and any device on your LAN can push to the ledger.
+An access token protects the API and /ingest: requests need an
+Authorization: Bearer <token> header. On its first run serve makes one,
+keeps it in the ledger and prints it, with a link that hands it to a
+browser; enter it in the iPhone app too. --token or LEDGER_INGEST_TOKEN
+chooses your own. A server only this Mac can reach (--addr
+127.0.0.1:9090) needs none.
 
 --messages ~/Library/Messages/chat.db reads the SMS your iPhone forwards to
 the Mac: the whole history at startup, then anything new every minute, so
@@ -77,7 +82,7 @@ within 30 minutes.`,
 	cmd.Flags().StringVar(&addr, "addr", ":9090", "listen address")
 	cmd.Flags().StringVar(&dbPath, "db", "", "path to SQLite ledger DB (will be created)")
 	cmd.Flags().StringVar(&templates, "templates", "templates/templates.json", "path to templates cache")
-	cmd.Flags().StringVar(&tokenFlag, "token", "", "shared bearer token (or set LEDGER_INGEST_TOKEN)")
+	cmd.Flags().StringVar(&tokenFlag, "token", "", "access token to require (or set LEDGER_INGEST_TOKEN); by default one is made and kept in the ledger")
 	cmd.Flags().StringVar(&messages, "messages", "", "also read SMS from the Mac's Messages database, e.g. ~/Library/Messages/chat.db")
 	cmd.Flags().StringVar(&owner, "owner", "", "your full name, to recognise transfers between your own accounts (or set LEDGER_OWNER)")
 	_ = cmd.MarkFlagRequired("db")
@@ -116,6 +121,10 @@ func runServe(ctx context.Context, w io.Writer, o serveOpts) error {
 		return err
 	}
 	defer db.Close()
+	token, source, err := accessToken(ctx, db, o.addr, o.token)
+	if err != nil {
+		return err
+	}
 
 	h := &ingestHandler{
 		specStore: specStore,
@@ -123,7 +132,7 @@ func runServe(ctx context.Context, w io.Writer, o serveOpts) error {
 		dbPath:    o.dbPath,
 		owner:     o.owner,
 		db:        db,
-		token:     o.token,
+		token:     token,
 		log:       log.New(w, "serve ", log.LstdFlags),
 	}
 	mux := http.NewServeMux()
@@ -142,10 +151,8 @@ func runServe(ctx context.Context, w io.Writer, o serveOpts) error {
 		WriteTimeout:      15 * time.Second,
 	}
 
-	fmt.Fprintf(w, "listening on %s (db=%s, specs=%d, token=%s)\n",
-		o.addr, o.dbPath, specStore.Len(), tokenState(o.token))
-	fmt.Fprintf(w, "reachable from iOS via http://%s%s (mDNS)\n", macHostname(), o.addr)
-	fmt.Fprintf(w, "dashboard: open that address in Safari or the BlackWater app\n")
+	fmt.Fprintf(w, "listening on %s (db=%s, specs=%d)\n", o.addr, o.dbPath, specStore.Len())
+	printAccess(w, o.addr, token, source)
 
 	watchCtx, stopWatch := context.WithCancel(ctx)
 	defer stopWatch()
@@ -177,11 +184,64 @@ func runServe(ctx context.Context, w io.Writer, o serveOpts) error {
 	}
 }
 
-func tokenState(t string) string {
-	if t == "" {
-		return "OFF (all LAN clients can POST — set LEDGER_INGEST_TOKEN to lock)"
+// tokenSetting is where the ledger keeps the token serve made.
+const tokenSetting = "serve.token"
+
+// accessToken decides the token the API and /ingest require. One given
+// with --token or LEDGER_INGEST_TOKEN wins. A server only this Mac can
+// reach may run without one. Any other uses the token kept in the ledger,
+// made on its first run, so devices stay signed in across restarts.
+// source says which of these happened: given, none, saved or new.
+func accessToken(ctx context.Context, db *store.Store, addr, given string) (token, source string, err error) {
+	switch {
+	case given != "":
+		return given, "given", nil
+	case isLoopback(addr):
+		return "", "none", nil
 	}
-	return "on"
+	if token, err = db.Setting(ctx, tokenSetting); err != nil || token != "" {
+		return token, "saved", err
+	}
+	token, err = db.SetSettingOnce(ctx, tokenSetting, rand.Text())
+	return token, "new", err
+}
+
+// isLoopback reports whether addr only accepts connections from this Mac.
+// An empty host (":9090") listens on every interface.
+func isLoopback(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// printAccess tells the user where to open the dashboard and, when there
+// is a token, how to give it to each device.
+func printAccess(w io.Writer, addr, token, source string) {
+	if source == "none" {
+		fmt.Fprintf(w, "only this Mac can connect, so no token is needed: http://%s\n", addr)
+		return
+	}
+	base := "http://" + macHostname()
+	if _, port, err := net.SplitHostPort(addr); err == nil {
+		base += ":" + port
+	}
+	fmt.Fprintf(w, "reachable from iOS via %s (mDNS)\n", base)
+	switch source {
+	case "new":
+		fmt.Fprintf(w, "access token: %s (made now and kept in the ledger)\n", token)
+	case "saved":
+		fmt.Fprintf(w, "access token: %s (kept in the ledger)\n", token)
+	default:
+		fmt.Fprintln(w, "access token: from --token or LEDGER_INGEST_TOKEN")
+	}
+	fmt.Fprintf(w, "dashboard: open %s/#token=%s once on each device;\n", base, token)
+	fmt.Fprintln(w, "  in the BlackWater app, enter the address and token under ⋯ → Mac server…")
 }
 
 func macHostname() string {
@@ -448,19 +508,7 @@ func (h *ingestHandler) authorized(r *http.Request) bool {
 	if !strings.HasPrefix(auth, prefix) {
 		return false
 	}
-	return subtleCompare(auth[len(prefix):], h.token)
-}
-
-func subtleCompare(a, b string) bool {
-	// Non-timing-safe is fine for a POC on a LAN, but the ceremony is cheap.
-	if len(a) != len(b) {
-		return false
-	}
-	var diff byte
-	for i := 0; i < len(a); i++ {
-		diff |= a[i] ^ b[i]
-	}
-	return diff == 0
+	return subtle.ConstantTimeCompare([]byte(auth[len(prefix):]), []byte(h.token)) == 1
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {

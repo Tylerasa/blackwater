@@ -38,8 +38,9 @@ var schemaSQL string
 // Version 2 added the pending table. It is a new CREATE TABLE IF NOT
 // EXISTS, so applying schema.sql on open is the whole migration.
 // Version 3 added transactions.body and version 4 transactions.excluded
-// and .confirmed; migrate adds the columns to older DBs.
-const currentSchemaVersion = 4
+// and .confirmed; migrate adds the columns to older DBs. Version 5 added
+// the settings table, again just a CREATE TABLE IF NOT EXISTS.
+const currentSchemaVersion = 5
 
 // Store owns the *sql.DB and the transactional helpers around it.
 type Store struct {
@@ -319,6 +320,29 @@ func (s *Store) SetExcluded(ctx context.Context, id int64, excluded bool) error 
 		return ErrNotFound
 	}
 	return nil
+}
+
+// Setting returns a value saved with SetSettingOnce, or "" if there is none.
+func (s *Store) Setting(ctx context.Context, key string) (string, error) {
+	var v string
+	err := s.db.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, key).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("store: setting %s: %w", key, err)
+	}
+	return v, nil
+}
+
+// SetSettingOnce saves value under key unless the key already has one, and
+// returns the value that ends up stored, so two programs starting at once
+// agree on it.
+func (s *Store) SetSettingOnce(ctx context.Context, key, value string) (string, error) {
+	if _, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO settings(key, value) VALUES (?, ?)`, key, value); err != nil {
+		return "", fmt.Errorf("store: save setting %s: %w", key, err)
+	}
+	return s.Setting(ctx, key)
 }
 
 // PendingMessage is a message waiting in the pending table for a spec

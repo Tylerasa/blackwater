@@ -7,10 +7,12 @@ these endpoints, and so can your own scripts.
 - **Money** is in pesewas, as integers: `4516` is GHS 45.16.
 - **Times** are RFC 3339 in UTC (`2026-11-28T13:19:00Z`); **days** are
   `YYYY-MM-DD` in the Mac's time zone.
-- **Access.** When the server has a token (`--token` or
-  `LEDGER_INGEST_TOKEN`), `/ingest` and every `/api/…` request need
-  `Authorization: Bearer <token>`, or they get `401`. `/` and `/health`
-  are always open; neither shows transaction data.
+- **Access.** `/ingest` and every `/api/…` request need
+  `Authorization: Bearer <token>`, or they get `401`. The token is the
+  one the server printed at start: made on its first run and kept in the
+  ledger, or yours from `--token` or `LEDGER_INGEST_TOKEN`. A server
+  listening only on this Mac (`--addr 127.0.0.1:9090`) has none. `/` and
+  `/health` are always open; neither shows transaction data.
 - **Sample data.** Add `demo=1` to any `/api/…` GET to get the made-up
   data the dashboard's **Show sample data** uses.
 
