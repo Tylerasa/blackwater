@@ -2,7 +2,8 @@
 
 BlackWater turns the SMS your bank and mobile-money wallet send you into a
 ledger and a dashboard: what you have, what you spent, what came in, and
-where it went. It runs on your Mac, works offline, and is built for
+where it went. It runs on your Mac, works offline except when it learns
+a new message format, and is built for
 Ghana's MTN MoMo, Telecel Cash, AT Money, Ecobank, Fidelity, GTBank,
 CalBank, Absa, GCB and Stanbic messages.
 
@@ -14,12 +15,13 @@ CalBank, Absa, GCB and Stanbic messages.
   Messages, back to your first SMS, then new ones as they arrive.
 - **Spending you can trust.** Money moved between your own accounts isn't
   counted as spending, and payments notified twice are flagged.
-- **Private.** The ledger stays on your Mac. Messages are read by
-  templates on your Mac, not sent to a model one by one.
+- **Private.** The ledger stays on your Mac, and messages are read by
+  templates on your Mac. Only teaching it a new format sends anything
+  out: one real sample message of that format, to Claude.
 
 ## Quick start
 
-You need a Mac with [Go](https://go.dev/dl/) 1.25 or later, and an iPhone
+You need a Mac with [Go](https://go.dev/dl/) 1.26 or later, and an iPhone
 with Text Message Forwarding (Android works too: see the
 [guide](docs/guide.md#android)).
 
@@ -50,10 +52,12 @@ with Text Message Forwarding (Android works too: see the
    ./bin/ledger serve --db ~/ledger.db --messages ~/Library/Messages/chat.db
    ```
 
-   It reads your SMS history, then checks for new SMS every minute, and
-   prints the dashboard's address, such as
-   `http://your-mac.local:9090`. Open it in Safari on the Mac or the
-   phone (same Wi-Fi).
+   It reads your SMS history, then checks for new SMS every minute. It
+   also prints an access token, made on the first run and kept in the
+   ledger, and a link that includes it, such as
+   `http://your-mac.local:9090/#token=…`. Open that link once in Safari on
+   the Mac and on the phone (same Wi-Fi); after that the plain address
+   works.
 
 5. **Teach it new formats.** Messages in a format with no template yet
    wait in a queue, and the dashboard tells you how many. With
@@ -90,13 +94,42 @@ templates contain no personal data and live in
 [`templates/templates.json`](templates/templates.json), so a format
 learned once works for everyone. More in [How it works](docs/how-it-works.md).
 
+### How a new template is checked
+
+`ledger generate` keeps a template only once it has read your own
+messages correctly:
+
+1. **Reuse first.** If a template you already have from the same sender
+   reads this format's messages, it is reused and Claude isn't asked.
+2. **One sample to Claude.** Otherwise Claude gets the format's masked
+   skeleton and one real message of it, unmasked: a regular expression
+   has to be written against real text. It answers with a template.
+3. **Checked against your messages.** On your Mac, the template must
+   compile, have a known direction, match the sample, and read a value
+   for every required field (the amount, the balance, the other party…).
+   Then it must do the same for up to 9 more messages of the same
+   fingerprint, taken from your export, the Messages database or the
+   pending queue.
+4. **Retried with what it missed.** If a message doesn't fit, the next
+   attempt shows Claude the error and the first message that failed. After
+   three attempts the format is skipped for this run and its messages
+   keep waiting.
+5. **Refit when the wording drifts.** With `--input`, templates already
+   in `templates.json` are rechecked against every message of their
+   fingerprint. One that misses some is rewritten the same way, and the
+   replacement must still read the messages the old one did.
+
+Only templates that pass are saved, one at a time, so an interrupted run
+keeps its work.
+
 ## Privacy
 
 Your ledger is a file on your Mac (`~/ledger.db`) and never leaves it.
 Only SMS from money senders are read; your conversations aren't. The one
-thing that uses the network is `ledger generate`, which sends Claude one
-sample message per new format (and at most two more if its first tries
-miss). Details in [How it works](docs/how-it-works.md#privacy).
+thing that sends anything off your network is `ledger generate`: one real
+sample message per new format to Claude (and at most two more if its
+first tries miss). The dashboard is served on your Wi-Fi behind an access
+token. Details in [How it works](docs/how-it-works.md#privacy).
 
 ## Development
 

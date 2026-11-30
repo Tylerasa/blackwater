@@ -80,8 +80,9 @@ parts of the next:
 The result is lowercased, spacing around commas and full stops is
 normalised, and the sender is prefixed (`MOBILEMONEY: …`) before hashing.
 The masked text, the skeleton, contains no personal data by construction,
-so it is safe to print, log and show to Claude; `TestSkeletonPIIFree`
-guards that.
+so it is safe to print and log; `TestSkeletonPIIFree` guards that. Note
+that writing a template needs more than the skeleton: Claude also gets one
+real, unmasked message of the format (see below).
 
 A message whose skeleton has no amount (neither `<AMT>` nor a bare
 decimal) cannot be a transaction and is set aside without a template.
@@ -164,7 +165,8 @@ messages it still validates against.
 | `store_failed` | The database failed; nothing changed. |
 
 The ledger is one SQLite file (pure-Go `modernc.org/sqlite`, no C
-compiler needed) with two tables, `transactions` and `pending`. The
+compiler needed) with three tables: `transactions`, `pending` and
+`settings`. The
 schema upgrades itself when the program adds a column.
 
 - **Money** is stored in pesewas (integers), so totals are exact.
@@ -182,6 +184,7 @@ schema upgrades itself when the program adds a column.
   server retries it whenever `templates.json` changes.
 - **Your choices** on possible duplicates are the `excluded` and
   `confirmed` columns.
+- **The `settings` table** holds the access token `ledger serve` made.
 
 ## From transactions to the dashboard
 
@@ -236,8 +239,11 @@ money in, money out, charges and the balance at its end.
 - There's no encryption inside the app; the ledger relies on FileVault,
   which is on by default. Encrypt the file yourself (with `age`, say)
   before copying it anywhere.
-- The server listens on your local network. Without
-  `LEDGER_INGEST_TOKEN`, anyone on the same Wi-Fi can open the dashboard.
+- The server listens on your local network, so the API and `/ingest`
+  require an access token: made on the first run and kept in the ledger's
+  `settings` table, or your own from `LEDGER_INGEST_TOKEN`. Tokens are
+  compared in constant time. Only a server bound to this Mac
+  (`--addr 127.0.0.1:9090`) runs without one.
 - Real SMS never go into the repo: `testdata/fixtures.json` is synthetic
   (`JOHN DOE`, `0244000000`), and `*.dump` and `testdata/*.xml` are
   gitignored. Keep real exports outside the repo.
