@@ -13,6 +13,8 @@ The iPhone app has two parts:
 Both talk to the Mac over your Wi-Fi. There's no cloud, and a free Apple
 ID is enough to install it.
 
+![The iPhone app with sample data: the dashboard, an account's transactions, a payment, and a transfer with its SMS](../docs/images/iphone.png)
+
 ```
 iPhone                                   Mac
   BlackWater app ──── GET /api/… ────▶  ledger serve ──▶ ~/ledger.db

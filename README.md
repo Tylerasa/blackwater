@@ -14,6 +14,10 @@ way.
 
 ![The dashboard, a list of spending and one transaction, with sample data](docs/images/screens.png)
 
+The [iPhone app](ios/README.md) shows the same dashboard natively:
+
+![The iPhone app with sample data: the dashboard, an account's transactions, a payment, and a transfer with its SMS](docs/images/iphone.png)
+
 - **No bank logins or APIs.** Your SMS already state every payment and
   balance; BlackWater reads them.
 - **Your whole history at once.** With an iPhone, it reads the Mac's

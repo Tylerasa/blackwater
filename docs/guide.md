@@ -116,6 +116,8 @@ iPhone app shows the same dashboard natively.
 
 ![The dashboard, a list of spending and one transaction](images/screens.png)
 
+![The iPhone app with sample data: the dashboard, an account's transactions, a payment, and a transfer with its SMS](images/iphone.png)
+
 **Your money** is the total of each account's latest balance, as the
 bank's own SMS last stated it. The badge shows how much that changed over
 the selected range.
