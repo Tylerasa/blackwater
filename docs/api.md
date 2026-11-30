@@ -29,11 +29,14 @@ these endpoints, and so can your own scripts.
 ## GET /health
 
 ```json
-{"status": "ok", "specs": 350, "transactions": 6210}
+{"status": "ok", "specs": 350, "transactions": 6210, "authorized": true}
 ```
 
 `specs` is the number of templates loaded; `transactions` the number
-stored.
+stored. `authorized` says whether the API would accept this request's
+token (`true` when the server has none), so a client can check its token
+here without reading any data. The iPhone app's **Save & Test** does
+that.
 
 ## POST /ingest
 

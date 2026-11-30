@@ -286,6 +286,9 @@ type healthResponse struct {
 	Status       string `json:"status"`
 	Specs        int    `json:"specs"`
 	Transactions int    `json:"transactions"`
+	// Authorized says whether the API would accept this request's token,
+	// so the iPhone app can check its token without reading any data.
+	Authorized bool `json:"authorized"`
 }
 
 func (h *ingestHandler) health(w http.ResponseWriter, r *http.Request) {
@@ -298,6 +301,7 @@ func (h *ingestHandler) health(w http.ResponseWriter, r *http.Request) {
 		Status:       "ok",
 		Specs:        h.specs().Len(),
 		Transactions: count,
+		Authorized:   h.authorized(r),
 	})
 }
 

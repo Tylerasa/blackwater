@@ -462,3 +462,33 @@ func TestAuthorized(t *testing.T) {
 		t.Error("no token configured should allow every request")
 	}
 }
+
+// /health stays open but says whether the request's token would be
+// accepted, which is how the iPhone app's Save & Test checks the token.
+func TestHealthReportsWhetherTheTokenWorks(t *testing.T) {
+	authorized := func(h *ingestHandler, headers map[string]string) bool {
+		t.Helper()
+		rec := get(t, h.health, "/health", headers)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("health: got %d, want 200 with or without a token", rec.Code)
+		}
+		var resp healthResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		return resp.Authorized
+	}
+	h := newTestHandler(t, "secret")
+	if authorized(h, nil) {
+		t.Error("no token: reported authorized")
+	}
+	if authorized(h, map[string]string{"Authorization": "Bearer wrong"}) {
+		t.Error("wrong token: reported authorized")
+	}
+	if !authorized(h, map[string]string{"Authorization": "Bearer secret"}) {
+		t.Error("right token: reported unauthorized")
+	}
+	if !authorized(newTestHandler(t, ""), nil) {
+		t.Error("server without a token: reported unauthorized")
+	}
+}

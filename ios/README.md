@@ -145,9 +145,17 @@ no longer available"). Run it from Xcode again to renew it.
    Mac server…**) and enter that address exactly and the token. The
    token stays the same across restarts.
 
-3. Tap **Save & Test**. The status turns green, "Reachable", with the
-   numbers of cached specs (templates) and stored transactions. Tap **Done** to see your
-   dashboard.
+3. Tap **Save & Test**. It checks the address and the token:
+
+   | Status | Meaning |
+   |---|---|
+   | 🟢 **Connected** | Both work. Tap **Done** to see your dashboard |
+   | 🟠 **Reachable, but it needs the access token** | Enter the token the server printed |
+   | 🟠 **Reachable, but the token is wrong** | Check it against the server's output |
+   | 🔴 **Unreachable** | See [Troubleshooting](#troubleshooting) |
+
+   It also shows the numbers of cached specs (templates) and stored
+   transactions.
 
 Allow **Local Network** access when iOS asks.
 
@@ -181,8 +189,7 @@ The result:
 - **The extension crashes on Send.** `InboxStore.swift` isn't in the
   extension's target (step 4).
 - **An error with 401 or "unauthorized".** The app's token is missing
-  or wrong; enter the one the server prints under **⋯ → Mac server…**.
-  "Reachable" alone doesn't prove the token: the status check doesn't
-  need it.
+  or wrong; enter the one the server prints under **⋯ → Mac server…**,
+  and **Save & Test** until it says **Connected**.
 - **A change in the repo doesn't show up in the app.** Your project uses
   copies of the files (step 2); copy them over and run again.

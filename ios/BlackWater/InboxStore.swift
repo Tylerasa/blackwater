@@ -33,8 +33,8 @@ enum InboxStore {
         set { defaults.set(newValue, forKey: serverURLKey) }
     }
 
-    /// Optional bearer token — leave empty unless the Mac's `ledger serve`
-    /// was started with --token or LEDGER_INGEST_TOKEN.
+    /// The access token `ledger serve` printed when it started. Only a
+    /// server bound to the Mac alone (--addr 127.0.0.1:…) runs without one.
     static var token: String {
         get { defaults.string(forKey: tokenKey) ?? "" }
         set { defaults.set(newValue, forKey: tokenKey) }
@@ -83,12 +83,16 @@ enum InboxStore {
         }
     }
 
-    /// Ping /health. Returns nil on failure so UI can render "unreachable".
+    /// Ping /health with the token, so the reply also says whether the
+    /// token works. Returns nil on failure so UI can render "unreachable".
     static func health() async -> HealthResponse? {
         guard !serverURL.isEmpty else { return nil }
         guard let url = URL(string: serverURL)?.appendingPathComponent("health") else { return nil }
         var req = URLRequest(url: url)
         req.timeoutInterval = 4
+        if !token.isEmpty {
+            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
         do {
             let (data, resp) = try await URLSession.shared.data(for: req)
             guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else { return nil }
@@ -128,6 +132,9 @@ struct HealthResponse: Codable {
     let status: String
     let specs: Int
     let transactions: Int
+    /// Whether the server accepts our token. Missing from servers built
+    /// before it was added, which can't tell us.
+    let authorized: Bool?
 }
 
 // MARK: - Errors
